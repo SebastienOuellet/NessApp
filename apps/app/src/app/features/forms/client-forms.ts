@@ -1,10 +1,10 @@
-import { DatePipe } from '@angular/common';
 import { ChangeDetectionStrategy, Component, effect, inject, input } from '@angular/core';
 import { RouterLink } from '@angular/router';
 import type { Localized, RefillReason } from '@nessapp/domain';
 import { AuthService } from '../../core/auth.service';
 import { FormsStore } from '../../core/forms.store';
 import { pick, t } from '../../core/i18n';
+import { CenterTime } from '../../shared/center-time';
 
 const REASONS: Record<RefillReason, Localized> = {
   never: { fr: 'Jamais rempli', en: 'Never completed' },
@@ -16,7 +16,7 @@ const REASONS: Record<RefillReason, Localized> = {
 /** Section « Formulaires de santé » du dossier. */
 @Component({
   selector: 'ness-client-forms',
-  imports: [DatePipe, RouterLink],
+  imports: [CenterTime, RouterLink],
   changeDetection: ChangeDetectionStrategy.OnPush,
   host: { class: 'mt-6 block' },
   template: `
@@ -41,7 +41,7 @@ const REASONS: Record<RefillReason, Localized> = {
             }
           </div>
           @if (form.pendingUntil; as until) {
-            <p class="mt-1 text-sm text-muted">{{ t('En attente du client, lien valide jusqu’au', 'Waiting for the client, link valid until') }} {{ until | date: 'yyyy-MM-dd' }}.</p>
+            <p class="mt-1 text-sm text-muted">{{ t('En attente du client, lien valide jusqu’au', 'Waiting for the client, link valid until') }} {{ until | centerTime: 'date' }}.</p>
           }
           @if (store.link(); as link) {
             @if (link.templateId === form.templateId) {
@@ -55,7 +55,7 @@ const REASONS: Record<RefillReason, Localized> = {
             <ul class="mt-1 flex flex-wrap gap-x-5 text-sm">
               @for (response of form.responses; track response.id) {
                 <li>
-                  <a class="link inline-flex min-h-9 items-center" [routerLink]="['/formulaires', response.id]">{{ response.signedAt | date: 'yyyy-MM-dd HH:mm' }}, version {{ response.version }}</a>
+                  <a class="link inline-flex min-h-9 items-center" [routerLink]="['/formulaires', response.id]">{{ response.signedAt | centerTime }}, version {{ response.version }}</a>
                 </li>
               }
             </ul>

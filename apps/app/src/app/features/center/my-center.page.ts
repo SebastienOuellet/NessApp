@@ -1,14 +1,14 @@
-import { DatePipe } from '@angular/common';
 import { ChangeDetectionStrategy, Component, inject, input, type OnInit } from '@angular/core';
 import { PLAN_IDS, PLANS, type Plan } from '@nessapp/domain';
 import { locale, pick, t } from '../../core/i18n';
 import type { MyCenter } from '../../core/models';
 import { MyCenterStore } from '../../core/my-center.store';
 import { formValues } from '../../shared/form-values';
+import { CenterTime } from '../../shared/center-time';
 
 @Component({
   selector: 'ness-my-center-page',
-  imports: [DatePipe],
+  imports: [CenterTime],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
     <h1 class="mb-5">{{ t('Mon centre', 'My centre') }}</h1>
@@ -36,12 +36,12 @@ import { formValues } from '../../shared/form-values';
             @if (subscription.live) {
               {{ t('Forfait :', 'Plan:') }} <strong>{{ subscription.plan ? pick(plans[subscription.plan].name) : '' }}</strong>.
               @if (subscription.endsAt) {
-                {{ t('Désabonnement demandé. Accès complet jusqu’au', 'Cancellation requested. Full access until') }} {{ subscription.endsAt | date: 'yyyy-MM-dd' }}.
+                {{ t('Désabonnement demandé. Accès complet jusqu’au', 'Cancellation requested. Full access until') }} {{ subscription.endsAt | centerTime: 'date' }}.
               } @else {
-                {{ t('Prochain paiement le', 'Next payment on') }} {{ subscription.renewsAt | date: 'yyyy-MM-dd' }}.
+                {{ t('Prochain paiement le', 'Next payment on') }} {{ subscription.renewsAt | centerTime: 'date' }}.
               }
             } @else if (subscription.plan) {
-              {{ t('Essai gratuit jusqu’au', 'Free trial until') }} {{ subscription.trialEndsAt | date: 'yyyy-MM-dd HH:mm' }}.
+              {{ t('Essai gratuit jusqu’au', 'Free trial until') }} {{ subscription.trialEndsAt | centerTime }}.
             } @else {
               {{ t('Aucun abonnement actif. Vos dossiers restent consultables, mais rien ne peut être ajouté.', 'No active subscription. Your files can still be viewed, but nothing can be added.') }}
             }

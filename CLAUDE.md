@@ -12,4 +12,4 @@ Lire `README.md` et `docs/architecture.md` avant de coder.
 - Une version publiée d'un formulaire ne change jamais. Relire toute migration générée : l'ordre des contraintes peut être faux.
 - L'API tourne en TypeScript directement dans Node : imports en `.ts`, pas de propriétés dans les paramètres du constructeur.
 - Ne jamais commiter `.env.keys` ni de vraies données. L'ancienne app est en ligne : ne pas toucher à ses services.
-- Avant de pousser : `pnpm build`, `pnpm typecheck`, `pnpm test`.
+- Avant de pousser : `pnpm build`, `pnpm typecheck`, `pnpm test` ; dans `apps/mobile` : `flutter analyze`, `flutter test`.

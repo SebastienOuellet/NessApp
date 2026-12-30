@@ -1,14 +1,14 @@
-import { DatePipe } from '@angular/common';
 import { ChangeDetectionStrategy, Component, DestroyRef, effect, type ElementRef, inject, input, signal, viewChild } from '@angular/core';
 import { AuthService } from '../../core/auth.service';
 import { t } from '../../core/i18n';
 import type { Photo } from '../../core/models';
 import { PhotosStore } from '../../core/photos.store';
+import { CenterTime } from '../../shared/center-time';
 
 /** Section « Photos » du dossier. */
 @Component({
   selector: 'ness-client-photos',
-  imports: [DatePipe],
+  imports: [CenterTime],
   changeDetection: ChangeDetectionStrategy.OnPush,
   host: { class: 'mt-6 block' },
   template: `
@@ -26,8 +26,8 @@ import { PhotosStore } from '../../core/photos.store';
       @for (photo of store.photos(); track photo.id) {
         <li>
           <button type="button" class="block w-full text-left" [disabled]="store.busy()" (click)="open(photo)">
-            <img [src]="photo.thumbnail" [alt]="t('Agrandir la photo du', 'Enlarge the photo from') + ' ' + (photo.createdAt | date: 'yyyy-MM-dd')" class="aspect-square w-full rounded-lg object-cover" />
-            <span class="mt-1 block text-sm text-muted">{{ photo.createdAt | date: 'yyyy-MM-dd' }}, {{ photo.author }}</span>
+            <img [src]="photo.thumbnail" [alt]="t('Agrandir la photo du', 'Enlarge the photo from') + ' ' + (photo.createdAt | centerTime: 'date')" class="aspect-square w-full rounded-lg object-cover" />
+            <span class="mt-1 block text-sm text-muted">{{ photo.createdAt | centerTime: 'date' }}, {{ photo.author }}</span>
           </button>
         </li>
       } @empty {
@@ -37,9 +37,9 @@ import { PhotosStore } from '../../core/photos.store';
 
     <dialog #viewer class="m-auto max-h-[95dvh] w-[min(95vw,60rem)] rounded-xl bg-surface p-4" [attr.aria-label]="t('Photo agrandie', 'Enlarged photo')" (close)="release()">
       @if (shown(); as photo) {
-        <img [src]="photo.url" [alt]="t('Photo du', 'Photo from') + ' ' + (photo.createdAt | date: 'yyyy-MM-dd')" class="mx-auto max-h-[75dvh] rounded-lg object-contain" />
+        <img [src]="photo.url" [alt]="t('Photo du', 'Photo from') + ' ' + (photo.createdAt | centerTime: 'date')" class="mx-auto max-h-[75dvh] rounded-lg object-contain" />
         <div class="mt-3 flex flex-wrap items-center gap-3">
-          <span class="mr-auto text-sm text-muted">{{ photo.createdAt | date: 'yyyy-MM-dd HH:mm' }}, {{ photo.author }}</span>
+          <span class="mr-auto text-sm text-muted">{{ photo.createdAt | centerTime }}, {{ photo.author }}</span>
           @if (auth.can('clients:write')) {
             @if (confirming()) {
               <span>{{ t('Supprimer pour toujours ?', 'Delete forever?') }}</span>

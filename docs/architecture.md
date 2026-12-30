@@ -52,6 +52,14 @@
 - Chiffrées dans la base (`client_photos`), environ 0,5 Mo chacune. Si la base devient trop lourde, déplacer
   `content_encrypted` vers un stockage de fichiers : le contenu y resterait chiffré.
 
+## App mobile
+
+- `apps/mobile`, en Flutter, pour le personnel : agenda du jour, recherche, dossier, notes de soin, photos. Même API et
+  mêmes droits que l'app web ; réserver, envoyer un formulaire et gérer le centre se font dans l'app web.
+- Rien n'est gardé sur le téléphone : pas de cache, pas de sauvegarde Android, copies temporaires des photos supprimées.
+- Connexion : comptes fictifs seulement (`DevAuth`) tant que Firebase n'existe pas. Une version publiable refuse de démarrer.
+- La version web sert seulement à essayer l'app sans téléphone.
+
 ## Langues
 
 - Le personnel choisit sa langue (`users.locale`) ; un nouvel employé reçoit celle de son centre. Pendant une session « en
@@ -60,5 +68,5 @@
 
 ## Pas encore fait
 
-Inscription en ligne d'un nouveau centre, app Flutter, transfert des données de l'ancienne app (pas pour
+Inscription en ligne d'un nouveau centre, connexion Firebase et réservation dans l'app mobile, transfert des données de l'ancienne app (pas pour
 l'instant).

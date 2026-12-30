@@ -1,0 +1,6 @@
+# `flutter run -d chrome` : essai sans téléphone, l'API locale répond à la même adresse.
+server:
+  port: 4500
+  proxy:
+    - target: "http://localhost:3400/"
+      prefix: "/api/"

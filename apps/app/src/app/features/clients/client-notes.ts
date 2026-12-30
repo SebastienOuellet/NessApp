@@ -1,14 +1,14 @@
-import { DatePipe } from '@angular/common';
 import { ChangeDetectionStrategy, Component, effect, inject, input } from '@angular/core';
 import { AuthService } from '../../core/auth.service';
 import { t } from '../../core/i18n';
 import { NotesStore } from '../../core/notes.store';
 import { formValues } from '../../shared/form-values';
+import { CenterTime } from '../../shared/center-time';
 
 /** Section « Notes de soin » du dossier. */
 @Component({
   selector: 'ness-client-notes',
-  imports: [DatePipe],
+  imports: [CenterTime],
   changeDetection: ChangeDetectionStrategy.OnPush,
   host: { class: 'mt-6 block' },
   template: `
@@ -28,7 +28,7 @@ import { formValues } from '../../shared/form-values';
     <ul class="divide-y divide-line rounded-xl border border-line bg-surface">
       @for (note of store.notes(); track note.id) {
         <li class="px-4 py-3">
-          <p class="text-sm text-muted">{{ note.createdAt | date: 'yyyy-MM-dd HH:mm' }}, {{ note.author }}</p>
+          <p class="text-sm text-muted">{{ note.createdAt | centerTime }}, {{ note.author }}</p>
           <p class="mt-1 break-words whitespace-pre-line">{{ note.text }}</p>
         </li>
       } @empty {

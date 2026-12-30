@@ -33,5 +33,6 @@ pnpm test
 | `packages/domain` | Règles pures, partagées : rôles, formulaires de santé, dates des rendez-vous |
 | `apps/api` | API Express, PostgreSQL (Drizzle), pour le web et le futur mobile |
 | `apps/app` | App web Angular 22 |
+| `apps/mobile` | App mobile Flutter du personnel (voir son README) |
 
 Les choix d'architecture sont dans [docs/architecture.md](docs/architecture.md).

@@ -1,14 +1,14 @@
-import { DatePipe } from '@angular/common';
 import { ChangeDetectionStrategy, Component, computed, effect, inject, input, signal } from '@angular/core';
 import { RouterLink } from '@angular/router';
 import { visibleFieldIds, type AnswerValue, type FormField, type Locale } from '@nessapp/domain';
 import { FormsStore } from '../../core/forms.store';
 import { locale as staffLocale, t } from '../../core/i18n';
+import { CenterTime } from '../../shared/center-time';
 
 /** Un formulaire signé, avec les questions de sa version. Lecture seule. */
 @Component({
   selector: 'ness-response-page',
-  imports: [DatePipe, RouterLink],
+  imports: [CenterTime, RouterLink],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
     @if (store.error(); as error) {
@@ -21,7 +21,7 @@ import { locale as staffLocale, t } from '../../core/i18n';
         <button type="button" class="btn" (click)="chosenLocale.set(locale() === 'fr' ? 'en' : 'fr')">{{ locale() === 'fr' ? t('Voir en anglais', 'View in English') : t('Voir en français', 'View in French') }}</button>
       </div>
       <p class="mt-1 mb-5 text-muted">
-        Version {{ form.version }}, {{ t('signée le', 'signed on') }} {{ form.signedAt | date: 'yyyy-MM-dd HH:mm' }}. {{ form.locale === 'en' ? t('Le client l’a lue en anglais.', 'The client read it in English.') : t('Le client l’a lue en français.', 'The client read it in French.') }}
+        Version {{ form.version }}, {{ t('signée le', 'signed on') }} {{ form.signedAt | centerTime }}. {{ form.locale === 'en' ? t('Le client l’a lue en anglais.', 'The client read it in English.') : t('Le client l’a lue en français.', 'The client read it in French.') }}
       </p>
       <div class="space-y-5" [attr.lang]="locale()">
         @for (section of sections(); track section.id) {

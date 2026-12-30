@@ -1,10 +1,10 @@
-import { DatePipe } from '@angular/common';
 import { ChangeDetectionStrategy, Component, effect, inject, input } from '@angular/core';
 import { RouterLink } from '@angular/router';
 import { JournalStore } from '../../core/journal.store';
 import type { Localized } from '@nessapp/domain';
 import type { JournalEntry } from '../../core/models';
 import { pick, t } from '../../core/i18n';
+import { CenterTime } from '../../shared/center-time';
 
 /** Verbe, avec son objet quand il en a un (« a modifié » + « le dossier de »). */
 const VERBS: Record<string, Localized> = {
@@ -43,7 +43,7 @@ export function sentenceOf({ action, entity, label }: JournalEntry): string {
 
 @Component({
   selector: 'ness-journal-page',
-  imports: [DatePipe, RouterLink],
+  imports: [CenterTime, RouterLink],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
     <h1>{{ t('Journal d’accès', 'Access log') }}</h1>
@@ -60,7 +60,7 @@ export function sentenceOf({ action, entity, label }: JournalEntry): string {
       <ol class="divide-y divide-line rounded-xl border border-line bg-surface">
         @for (entry of store.entries(); track entry.id) {
           <li class="flex flex-wrap items-baseline gap-x-4 gap-y-1 px-4 py-3">
-            <time class="w-36 text-sm text-muted tabular-nums" [attr.datetime]="entry.at">{{ entry.at | date: 'yyyy-MM-dd HH:mm' }}</time>
+            <time class="w-36 text-sm text-muted tabular-nums" [attr.datetime]="entry.at">{{ entry.at | centerTime }}</time>
             <span class="flex-1"><span class="font-medium">{{ entry.actor }}</span> {{ sentence(entry) }}</span>
             @if (entry.support) {
               <span class="tag bg-rose-light! text-rose-dark!">{{ t('Soutien NessApp', 'NessApp support') }}</span>
