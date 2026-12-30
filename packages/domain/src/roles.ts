@@ -15,17 +15,20 @@ export type Locale = (typeof LOCALES)[number];
 export const CENTER_STATUSES = ['active', 'suspended'] as const;
 export type CenterStatus = (typeof CENTER_STATUSES)[number];
 
-export const PERMISSIONS = ['clients:read', 'clients:write', 'notes:write', 'agenda:read', 'agenda:write', 'team:manage', 'journal:read', 'centers:manage'] as const;
+export const PERMISSIONS = ['clients:read', 'clients:write', 'notes:write', 'agenda:read', 'agenda:write', 'team:manage', 'center:manage', 'journal:read', 'centers:manage'] as const;
 export type Permission = (typeof PERMISSIONS)[number];
 
 const GRANTED: Readonly<Record<Role, readonly Permission[]>> = {
   superadmin: ['centers:manage'],
-  owner: ['clients:read', 'clients:write', 'notes:write', 'agenda:read', 'agenda:write', 'team:manage', 'journal:read'],
+  owner: ['clients:read', 'clients:write', 'notes:write', 'agenda:read', 'agenda:write', 'team:manage', 'center:manage', 'journal:read'],
   employee: ['clients:read', 'notes:write', 'agenda:read'],
 };
 
 /** Seule source des droits : l'API l'applique, l'app s'en sert pour cacher ce qui ne servirait à rien. */
 export const can = (role: Role, permission: Permission): boolean => GRANTED[role].includes(permission);
+
+/** Refusés à un centre sans abonnement ni essai. Retirer un accès et s'abonner restent possibles. */
+export const WRITE_PERMISSIONS: readonly Permission[] = ['clients:write', 'notes:write', 'agenda:write'];
 
 /** Durée d'une session « en tant que » : courte, à rouvrir au besoin. */
 export const IMPERSONATION_MINUTES = 60;

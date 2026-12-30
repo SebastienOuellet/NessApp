@@ -80,6 +80,15 @@ describe('AuthService', () => {
   });
 });
 
+describe('centre sans abonnement', () => {
+  it('cache les modifications, garde la consultation et l’abonnement', async () => {
+    setup(() => ({ body: { role: 'owner', locale: 'fr', center: { writable: false } } }));
+    const auth = TestBed.inject(AuthService);
+    await auth.whenReady;
+    expect((['clients:read', 'clients:write', 'agenda:write', 'center:manage'] as const).map((p) => auth.can(p))).toEqual([true, false, false, true]);
+  });
+});
+
 describe('langue', () => {
   it('suit le profil, est envoyée à l’API, et change sans rechargement', async () => {
     setLocale('fr');

@@ -15,6 +15,11 @@ export class Browser {
     else sessionStorage.removeItem(IMPERSONATION_KEY);
   }
 
+  /** Vers un autre site (page de paiement Stripe). */
+  goTo(url: string): void {
+    location.assign(url);
+  }
+
   /**
    * Recharge l'app au complet. Obligatoire à chaque changement d'identité : les stores repartent vides, donc les
    * données d'un centre ne peuvent pas rester à l'écran sous l'identité d'un autre.

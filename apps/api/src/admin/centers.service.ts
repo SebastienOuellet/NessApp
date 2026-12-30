@@ -1,5 +1,5 @@
 import { and, asc, count, eq, isNull } from 'drizzle-orm';
-import { CENTER_STATUSES, IMPERSONATION_MINUTES, LOCALES } from '@nessapp/domain';
+import { CENTER_STATUSES, currentPlan, IMPERSONATION_MINUTES, LOCALES } from '@nessapp/domain';
 import { z } from 'zod';
 import { AuditService } from '../audit/audit.service.ts';
 import type { Actor } from '../auth/actor.ts';
@@ -48,7 +48,8 @@ export class CentersService {
   async get(id: string) {
     const [center] = await this.db.select().from(centers).where(eq(centers.id, id));
     if (!center) throw new NotFoundError('Centre introuvable');
-    return { ...center, users: await this.team.list(id) };
+    const { name, status, createdAt, trialEndsAt, subscriptionStatus } = center;
+    return { id, name, status, createdAt, trialEndsAt, subscriptionStatus, plan: currentPlan(center, new Date()), users: await this.team.list(id) };
   }
 
   async create(actor: Actor, { owner, ...input }: z.output<typeof centerInputSchema>) {

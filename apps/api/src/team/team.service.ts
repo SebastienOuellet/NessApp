@@ -4,6 +4,7 @@ import { z } from 'zod';
 import { AuditService } from '../audit/audit.service.ts';
 import type { Actor, CenterActor } from '../auth/actor.ts';
 import type { IdentityProvider } from '../auth/identity.ts';
+import type { BillingService } from '../billing/billing.service.ts';
 import type { Db } from '../db/client.ts';
 import { centers, users, type UserRow } from '../db/schema.ts';
 import { BusinessRuleError, NotFoundError } from '../errors.ts';
@@ -34,9 +35,11 @@ export class TeamService {
   private readonly db: Db;
   private readonly identity: IdentityProvider;
   private readonly appUrl: string;
+  private readonly billing: BillingService;
 
-  constructor(db: Db, identity: IdentityProvider, appUrl: string) {
+  constructor(db: Db, identity: IdentityProvider, appUrl: string, billing: BillingService) {
     this.db = db;
+    this.billing = billing;
     this.identity = identity;
     this.appUrl = appUrl;
   }
@@ -58,6 +61,7 @@ export class TeamService {
   async addEmployee(actor: CenterActor, person: Person) {
     await this.identity.ensureAccount(person.email);
     return this.db.transaction(async (tx) => {
+      await this.billing.requireRoom(tx, actor, 'users');
       const [center] = await tx.select({ name: centers.name, locale: centers.locale }).from(centers).where(eq(centers.id, actor.center.id));
       return this.invite(tx, actor, { id: actor.center.id, ...center! }, person, 'employee');
     });
@@ -79,6 +83,7 @@ export class TeamService {
   /** Accès retiré ou redonné ; effectif à la requête suivante. Seulement les employés : un responsable ne se bloque pas lui-même. */
   async setDisabled(actor: CenterActor, userId: string, disabled: boolean): Promise<void> {
     await this.db.transaction(async (tx) => {
+      if (!disabled) await this.billing.requireRoom(tx, actor, 'users');
       const rows = await tx
         .update(users)
         .set({ disabledAt: disabled ? new Date() : null })

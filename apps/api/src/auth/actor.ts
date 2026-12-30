@@ -1,4 +1,4 @@
-import { can, type Locale, type Permission, type Role } from '@nessapp/domain';
+import { can, WRITE_PERMISSIONS, type Locale, type Permission, type Role } from '@nessapp/domain';
 import type { RequestHandler, Response } from 'express';
 import { ForbiddenError } from '../errors.ts';
 
@@ -11,7 +11,7 @@ export interface Actor {
   readonly role: Role;
   /** Langue de l'interface. */
   readonly locale: Locale;
-  readonly center: { readonly id: string; readonly name: string; readonly timeZone: string } | null;
+  readonly center: { readonly id: string; readonly name: string; readonly timeZone: string; /** Faux : ni abonnement ni essai, lecture seule. */ readonly writable: boolean } | null;
   /** Super admin derrière une session « en tant que ». */
   readonly impersonator: { readonly id: string; readonly email: string; readonly expiresAt: Date } | null;
 }
@@ -30,6 +30,8 @@ export function centerActorOf(res: Response): CenterActor {
 export const requirePermission =
   (permission: Permission): RequestHandler =>
   (_req, res, next) => {
-    if (!can(actorOf(res).role, permission)) throw new ForbiddenError('Accès réservé');
+    const { role, center } = actorOf(res);
+    if (!can(role, permission)) throw new ForbiddenError('Accès réservé');
+    if (center && !center.writable && WRITE_PERMISSIONS.includes(permission)) throw new ForbiddenError('Abonnement requis pour modifier');
     next();
   };

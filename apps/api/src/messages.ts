@@ -2,12 +2,15 @@ import type { Locale } from '@nessapp/domain';
 
 /** Tout message montré au personnel, avec sa traduction. Le français sert de clé : en oublier une ne compile pas. */
 const ENGLISH = {
+  'Abonnement requis pour modifier': 'A subscription is required to make changes',
   'Accès réservé': 'Restricted access',
   'Adresse inconnue': 'Unknown address',
+  'Aucun abonnement pour l’instant': 'No subscription yet',
   'Aucun brouillon à publier': 'No draft to publish',
   'Ce courriel est déjà utilisé dans NessApp': 'This email is already used in NessApp',
   'Ce courriel n’a pas accès à NessApp.': 'This email does not have access to NessApp.',
   'Ce formulaire est déjà rempli.': 'This form has already been completed.',
+  'Ce forfait est trop petit pour votre centre': 'This plan is too small for your centre',
   'Ce lien n’est plus valide. Demandez-en un nouveau à votre centre.': 'This link is no longer valid. Please ask your centre for a new one.',
   'Centre introuvable': 'Centre not found',
   'Cette date ou cette heure n’existe pas': 'This date or time does not exist',
@@ -27,6 +30,9 @@ const ENGLISH = {
   'La note est vide': 'The note is empty',
   'La session « en tant que » est terminée.': 'The “acting as” session has ended.',
   'Le formulaire a changé. Rechargez la page.': 'The form has changed. Reload the page.',
+  'Les abonnements ne sont pas configurés': 'Subscriptions are not set up',
+  'Limite d’utilisateurs de votre forfait atteinte': 'Your plan’s user limit has been reached',
+  'Limite de dossiers de votre forfait atteinte': 'Your plan’s client file limit has been reached',
   'Nom anglais requis': 'English name required',
   'Nom du centre requis': 'Centre name required',
   'Nom du soin requis': 'Service name required',
@@ -38,6 +44,7 @@ const ENGLISH = {
   'Service introuvable': 'Service not found',
   'Session invalide ou expirée': 'Invalid or expired session',
   'Signature requise': 'Signature required',
+  'Votre centre a déjà un abonnement': 'Your centre already has a subscription',
   'Utilisateur introuvable ou désactivé': 'User not found or disabled',
 } as const;
 

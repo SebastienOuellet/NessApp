@@ -1,6 +1,6 @@
 import { sql } from 'drizzle-orm';
 import { boolean, check, foreignKey, index, integer, jsonb, pgTable, primaryKey, smallint, text, timestamp, unique, uniqueIndex, uuid } from 'drizzle-orm/pg-core';
-import { APPOINTMENT_STATUSES, CENTER_STATUSES, LOCALES, ROLES, type FormDefinition } from '@nessapp/domain';
+import { APPOINTMENT_STATUSES, CENTER_STATUSES, LOCALES, PLAN_IDS, ROLES, type FormDefinition } from '@nessapp/domain';
 
 /**
  * Règle d'or : toute table qui contient les données d'un centre a une colonne `center_id` NOT NULL, et les services
@@ -20,6 +20,16 @@ export const centers = pgTable('centers', {
   /** Les rendez-vous s'affichent à l'heure du centre. */
   timeZone: text('time_zone').notNull().default('America/Toronto'),
   status: text('status', { enum: CENTER_STATUSES }).notNull().default('active'),
+  /** Essai gratuit : `TRIAL_DAYS` jours. */
+  trialEndsAt: at('trial_ends_at')
+    .notNull()
+    .default(sql`now() + interval '7 days'`),
+  /** Copie de l'état chez Stripe, écrite seulement par `BillingService.sync`. */
+  stripeCustomerId: text('stripe_customer_id').unique(),
+  plan: text('plan', { enum: PLAN_IDS }),
+  subscriptionStatus: text('subscription_status'),
+  subscriptionRenewsAt: at('subscription_renews_at'),
+  subscriptionEndsAt: at('subscription_ends_at'),
   createdAt: createdAt(),
 });
 
@@ -205,6 +215,8 @@ export const appointments = pgTable(
     startsAt: at('starts_at').notNull(),
     endsAt: at('ends_at').notNull(),
     status: text('status', { enum: APPOINTMENT_STATUSES }).notNull().default('booked'),
+    /** Rappel de la veille envoyé, ou inutile (réservé trop près du rendez-vous). */
+    remindedAt: at('reminded_at'),
     createdAt: createdAt(),
   },
   (t) => [

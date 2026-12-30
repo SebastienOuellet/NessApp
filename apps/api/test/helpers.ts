@@ -1,5 +1,6 @@
 import supertest from 'supertest';
 import { createApp } from '../src/app.ts';
+import type { BillingGateway } from '../src/billing/gateway.ts';
 import type { IdentityProvider } from '../src/auth/identity.ts';
 import { DEV_ENCRYPTION_KEY, FieldCipher } from '../src/crypto/field-cipher.ts';
 import { connectPglite } from '../src/db/client.ts';
@@ -22,17 +23,18 @@ const fakeIdentity: IdentityProvider = {
 };
 
 /** API complète sur une base en mémoire, avec les deux centres fictifs. */
-export async function setup() {
+export async function setup(billing: BillingGateway | null = null) {
   const db = await connectPglite();
   const cipher = new FieldCipher(DEV_ENCRYPTION_KEY);
   await seedDev(db, cipher);
   const sent: Email[] = [];
-  const { app, outbox, appointmentForms } = createApp({
+  const { app, outbox, appointmentForms, reminders } = createApp({
     db,
     cipher,
     identity: fakeIdentity,
     mailer: { send: async (email) => void sent.push(email) },
     appUrl: 'https://app.nessapp.test',
+    billing,
     superAdminEmails: ['Fondateur@nessapp.test'],
   });
   const http = supertest(app);
@@ -44,5 +46,5 @@ export async function setup() {
   const clientsOf = async (email: string): Promise<{ id: string; firstName: string }[]> => (await call('get', '/clients', email)).body.clients;
   const userId = async (centerEmail: string, email: string): Promise<string> =>
     (await call('get', '/equipe', centerEmail)).body.find((u: { email: string }) => u.email === email).id;
-  return { db, cipher, http, call, sent, outbox, appointmentForms, clientsOf, userId };
+  return { db, cipher, http, call, sent, outbox, appointmentForms, reminders, clientsOf, userId };
 }

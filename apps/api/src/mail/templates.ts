@@ -55,3 +55,41 @@ export function formRequestsEmail(locale: Locale, firstName: string, centerName:
         ...urls.map((url, i) => ({ label: label('Remplir mon formulaire', i), url })),
       );
 }
+
+export type AppointmentEmailKind = 'booked' | 'moved' | 'cancelled' | 'reminder';
+
+const APPOINTMENT_TEXTS: Record<Locale, Record<AppointmentEmailKind, { subject: string; line: string }>> = {
+  fr: {
+    booked: { subject: 'Votre rendez-vous est confirmé', line: 'Votre rendez-vous est confirmé :' },
+    moved: { subject: 'Votre rendez-vous a été déplacé', line: 'Votre rendez-vous a été déplacé. Voici la nouvelle date :' },
+    cancelled: { subject: 'Votre rendez-vous est annulé', line: 'Ce rendez-vous est annulé :' },
+    reminder: { subject: 'Rappel de votre rendez-vous', line: 'Nous vous attendons bientôt :' },
+  },
+  en: {
+    booked: { subject: 'Your appointment is confirmed', line: 'Your appointment is confirmed:' },
+    moved: { subject: 'Your appointment has been moved', line: 'Your appointment has been moved. Here is the new date:' },
+    cancelled: { subject: 'Your appointment is cancelled', line: 'This appointment is cancelled:' },
+    reminder: { subject: 'Reminder of your appointment', line: 'We look forward to seeing you soon:' },
+  },
+};
+
+/** Le soin n'est jamais nommé : un courriel peut être lu par d'autres. */
+export function appointmentEmail(
+  locale: Locale,
+  kind: AppointmentEmailKind,
+  { firstName, center, startsAt, formPending }: { firstName: string; center: { name: string; phone: string | null; address: string | null; timeZone: string }; startsAt: Date; formPending: boolean },
+) {
+  const { subject, line } = APPOINTMENT_TEXTS[locale][kind];
+  const when = new Intl.DateTimeFormat(`${locale}-CA`, { dateStyle: 'full', timeStyle: 'short', timeZone: center.timeZone }).format(startsAt);
+  const en = locale === 'en';
+  return render(
+    `${subject}, ${center.name}`,
+    [
+      `${en ? 'Hello' : 'Bonjour'} ${firstName},`,
+      `${line} ${when}.`,
+      ...(formPending ? [en ? 'Please also complete the health form we emailed you before your visit.' : 'Pensez aussi à remplir, avant votre visite, le formulaire de santé reçu par courriel.'] : []),
+      [center.name, center.address, center.phone].filter(Boolean).join(', '),
+      ...(center.phone && kind !== 'cancelled' ? [en ? `To change or cancel, call us at ${center.phone}.` : `Pour changer ou annuler, appelez-nous au ${center.phone}.`] : []),
+    ],
+  );
+}

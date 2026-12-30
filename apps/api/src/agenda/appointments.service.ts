@@ -7,6 +7,7 @@ import type { Db } from '../db/client.ts';
 import { appointments, clients, services, users } from '../db/schema.ts';
 import { BusinessRuleError, NotFoundError } from '../errors.ts';
 import { type AppointmentFormsService, dueForms } from './appointment-forms.service.ts';
+import { needsReminder, notifyClient } from './reminders.service.ts';
 import { durationSchema } from './services.service.ts';
 
 const dateSchema = z.string().regex(/^\d{4}-\d{2}-\d{2}$/);
@@ -66,10 +67,14 @@ export class AppointmentsService {
       await this.requireSameCenter(tx, actor, input, current?.serviceId);
       await this.requireFree(tx, input.employeeId, columns, id);
       const [row] = id
-        ? await tx.update(appointments).set({ ...columns, status: 'booked' }).where(this.scope(actor, id)).returning({ id: appointments.id })
-        : await tx.insert(appointments).values({ centerId: actor.center.id, ...columns }).returning({ id: appointments.id });
+        ? await tx.update(appointments).set({ ...columns, status: 'booked' }).where(this.scope(actor, id)).returning()
+        : await tx.insert(appointments).values({ centerId: actor.center.id, ...columns, ...this.reminder(startsAt) }).returning();
       await AuditService.record(tx, actor, id ? 'reschedule' : 'book', 'client', input.clientId, actor.center.id);
-      return row!;
+      const moved = current && current.startsAt.getTime() !== startsAt.getTime();
+      if (moved) await tx.update(appointments).set(this.reminder(startsAt)).where(eq(appointments.id, row!.id));
+      if (!current || current.status !== 'booked') await notifyClient(tx, 'booked', row!);
+      else if (moved) await notifyClient(tx, 'moved', row!);
+      return { id: row!.id };
     });
     await this.sendForms(saved.id);
     return saved;
@@ -81,10 +86,20 @@ export class AppointmentsService {
       if (!current) throw new NotFoundError('Rendez-vous introuvable');
       // La place a pu être prise pendant que le rendez-vous était annulé.
       if (status === 'booked') await this.requireFree(tx, current.employeeId, current, id);
-      await tx.update(appointments).set({ status }).where(eq(appointments.id, id));
+      await tx
+        .update(appointments)
+        .set({ status, ...(status === 'booked' ? this.reminder(current.startsAt) : {}) })
+        .where(eq(appointments.id, id));
+      if (status === 'cancelled' && current.status === 'booked') await notifyClient(tx, 'cancelled', current);
+      if (status === 'booked' && current.status === 'cancelled') await notifyClient(tx, 'booked', current);
       await AuditService.record(tx, actor, STATUS_ACTIONS[status], 'client', current.clientId, actor.center.id);
     });
     if (status === 'booked') await this.sendForms(id);
+  }
+
+  private reminder(startsAt: Date) {
+    const now = new Date();
+    return { remindedAt: needsReminder(startsAt, now) ? null : now };
   }
 
   /** Le rendez-vous est déjà enregistré : un envoi raté sera repris au prochain passage automatique. */

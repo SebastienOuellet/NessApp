@@ -3,6 +3,7 @@ import { LOCALES, searchKey } from '@nessapp/domain';
 import { z } from 'zod';
 import { AuditService } from '../audit/audit.service.ts';
 import type { CenterActor } from '../auth/actor.ts';
+import type { BillingService } from '../billing/billing.service.ts';
 import type { FieldCipher } from '../crypto/field-cipher.ts';
 import type { Db } from '../db/client.ts';
 import { clients, type ClientRow } from '../db/schema.ts';
@@ -43,9 +44,11 @@ export const cipherContext = (clientId: string) => `clients.health_alert:${clien
 export class ClientsService {
   private readonly db: Db;
   private readonly cipher: FieldCipher;
+  private readonly billing: BillingService;
 
-  constructor(db: Db, cipher: FieldCipher) {
+  constructor(db: Db, cipher: FieldCipher, billing: BillingService) {
     this.db = db;
+    this.billing = billing;
     this.cipher = cipher;
   }
 
@@ -90,6 +93,7 @@ export class ClientsService {
   async create(actor: CenterActor, input: ClientInput) {
     const id = crypto.randomUUID();
     return this.db.transaction(async (tx) => {
+      await this.billing.requireRoom(tx, actor, 'clients');
       const [row] = await tx
         .insert(clients)
         .values({ id, centerId: actor.center.id, ...this.columns(id, input) })
@@ -115,6 +119,7 @@ export class ClientsService {
   /** Jamais de suppression ici : le dossier sort de la liste, son historique reste. */
   async setArchived(actor: CenterActor, id: string, archived: boolean): Promise<void> {
     await this.db.transaction(async (tx) => {
+      if (!archived) await this.billing.requireRoom(tx, actor, 'clients');
       const rows = await tx
         .update(clients)
         .set({ archivedAt: archived ? new Date() : null })

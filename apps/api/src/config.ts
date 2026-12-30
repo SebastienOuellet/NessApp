@@ -1,4 +1,5 @@
 import { DevIdentity, FirebaseIdentity } from './auth/identity.ts';
+import { StripeGateway } from './billing/gateway.ts';
 import { DEV_ENCRYPTION_KEY, FieldCipher } from './crypto/field-cipher.ts';
 import { ConsoleMailer, RedirectMailer, SmtpMailer, type Mailer } from './mail/mailer.ts';
 
@@ -37,7 +38,18 @@ export function readConfig(source: NodeJS.ProcessEnv = process.env) {
     identity: serviceAccount ? new FirebaseIdentity(serviceAccount) : new DevIdentity(),
     cipher: new FieldCipher(encryptionKey),
     mailer: readMailer(production, required),
+    billing: readBilling(production, env),
   };
+}
+
+/** Facultatif, même en production : sans Stripe, aucun abonnement n'est exigé. */
+function readBilling(production: boolean, env: (name: string) => string) {
+  const key = env('STRIPE_SECRET_KEY');
+  if (!key) return null;
+  if (!production && !/^(sk|rk)_test_/.test(key)) throw new Error('STRIPE_SECRET_KEY : clé de test obligatoire hors production, aucune vraie carte ne doit être débitée');
+  const webhookSecret = env('STRIPE_WEBHOOK_SECRET');
+  if (!webhookSecret) throw new Error('STRIPE_WEBHOOK_SECRET obligatoire avec STRIPE_SECRET_KEY');
+  return new StripeGateway(key, webhookSecret);
 }
 
 function readMailer(production: boolean, required: (name: string) => string): Mailer {

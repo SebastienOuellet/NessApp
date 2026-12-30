@@ -1,5 +1,5 @@
 import { and, eq, gt, isNull } from 'drizzle-orm';
-import { LOCALES, type Locale } from '@nessapp/domain';
+import { currentPlan, LOCALES, type Locale } from '@nessapp/domain';
 import type { Request, RequestHandler } from 'express';
 import { z } from 'zod';
 import type { Db } from '../db/client.ts';
@@ -29,8 +29,11 @@ export class AuthService {
   private readonly db: Db;
   private readonly identity: IdentityProvider;
   private readonly superAdminEmails: readonly string[];
+  /** Stripe est configuré : sans abonnement ni essai, un centre est en lecture seule. */
+  private readonly billing: boolean;
 
-  constructor(db: Db, identity: IdentityProvider, superAdminEmails: readonly string[]) {
+  constructor(db: Db, identity: IdentityProvider, superAdminEmails: readonly string[], billing: boolean) {
+    this.billing = billing;
     this.db = db;
     this.identity = identity;
     this.superAdminEmails = superAdminEmails.map((e) => e.toLowerCase());
@@ -103,7 +106,7 @@ export class AuthService {
       .where(and(where, isNull(users.disabledAt)));
     if (!row) return null;
     const { id, email, firstName, lastName, role, locale } = row.user;
-    const center = row.center ? { id: row.center.id, name: row.center.name, timeZone: row.center.timeZone } : null;
+    const center = row.center ? { id: row.center.id, name: row.center.name, timeZone: row.center.timeZone, writable: !this.billing || currentPlan(row.center, new Date()) !== null } : null;
     return { actor: { id, email, firstName, lastName, role, locale, center }, status: row.center?.status ?? 'active' };
   }
 

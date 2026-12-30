@@ -12,6 +12,7 @@ const NAV: readonly { readonly path: string; readonly fr: string; readonly en: s
   { path: '/clients', fr: 'Clients', en: 'Clients', permission: 'clients:read' },
   { path: '/services', fr: 'Soins', en: 'Services', permission: 'agenda:write' },
   { path: '/equipe', fr: 'Équipe', en: 'Team', permission: 'team:manage' },
+  { path: '/centre', fr: 'Centre', en: 'Centre', permission: 'center:manage' },
   { path: '/journal', fr: 'Journal', en: 'Access log', permission: 'journal:read' },
   { path: '/admin/centres', fr: 'Centres', en: 'Centres', permission: 'centers:manage' },
   { path: '/admin/formulaires', fr: 'Formulaires', en: 'Forms', permission: 'centers:manage' },
@@ -34,6 +35,14 @@ const NAV: readonly { readonly path: string; readonly fr: string; readonly en: s
             </button>
           </div>
         }
+        @if (me.center?.writable === false) {
+          <p class="bg-rose-light px-4 py-2 text-center text-sm text-rose-dark" role="status">
+            {{ t('Lecture seule : votre centre n’a pas d’abonnement actif.', 'Read-only: your centre has no active subscription.') }}
+            @if (auth.can('center:manage')) {
+              <a routerLink="/centre" class="font-medium underline">{{ t('Choisir un forfait', 'Choose a plan') }}</a>
+            }
+          </p>
+        }
         <header class="border-b border-line bg-surface">
           <div class="mx-auto flex max-w-5xl flex-wrap items-center gap-x-6 gap-y-1 px-4 py-2">
             <a [routerLink]="auth.home()" class="flex items-center gap-2 font-display text-2xl">
@@ -46,7 +55,7 @@ const NAV: readonly { readonly path: string; readonly fr: string; readonly en: s
                   [routerLink]="item.path"
                   routerLinkActive="bg-surface-2 text-fg!"
                   ariaCurrentWhenActive="page"
-                  class="flex min-h-11 items-center rounded-lg px-3 font-medium text-muted hover:text-fg"
+                  class="flex min-h-11 items-center whitespace-nowrap rounded-lg px-3 font-medium text-muted hover:text-fg"
                   >{{ t(item.fr, item.en) }}</a
                 >
               }

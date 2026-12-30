@@ -41,6 +41,7 @@ export const routes: Routes = [
       },
       { path: 'formulaires/:id', title: 'Formulaire rempli | Completed form', canMatch: [allowed('clients:read')], loadComponent: () => import('./features/forms/response.page').then((m) => m.ResponsePage) },
       { path: 'equipe', title: 'Équipe | Team', canMatch: [allowed('team:manage')], loadComponent: () => import('./features/team/team.page').then((m) => m.TeamPage) },
+      { path: 'centre', title: 'Mon centre | My centre', canMatch: [allowed('center:manage')], loadComponent: () => import('./features/center/my-center.page').then((m) => m.MyCenterPage) },
       { path: 'journal', title: 'Journal d’accès | Access log', canMatch: [allowed('journal:read')], loadComponent: () => import('./features/journal/journal.page').then((m) => m.JournalPage) },
       { path: 'admin/centres', title: 'Centres', canMatch: [allowed('centers:manage')], loadComponent: () => import('./features/admin/centers.page').then((m) => m.CentersPage) },
       { path: 'admin/centres/:id', title: 'Centre', canMatch: [allowed('centers:manage')], loadComponent: () => import('./features/admin/center.page').then((m) => m.CenterPage) },

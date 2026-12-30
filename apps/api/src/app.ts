@@ -8,6 +8,8 @@ import { actorOf, centerActorOf, requirePermission } from './auth/actor.ts';
 import { AuthService, localeOf, localeSchema } from './auth/auth.service.ts';
 import { DevIdentity, type IdentityProvider } from './auth/identity.ts';
 import { clientInputSchema, clientListSchema, ClientsService } from './clients/clients.service.ts';
+import { BillingService, centerDetailsSchema, checkoutSchema } from './billing/billing.service.ts';
+import type { BillingGateway } from './billing/gateway.ts';
 import type { FieldCipher } from './crypto/field-cipher.ts';
 import type { Db } from './db/client.ts';
 import { centers, users } from './db/schema.ts';
@@ -16,6 +18,7 @@ import { answerInputSchema, ClientFormsService, tokenSchema } from './forms/clie
 import { draftSchema, FormTemplatesService, publishSchema, templateInputSchema } from './forms/form-templates.service.ts';
 import { AppointmentFormsService } from './agenda/appointment-forms.service.ts';
 import { agendaQuerySchema, appointmentInputSchema, AppointmentsService, appointmentStatusSchema } from './agenda/appointments.service.ts';
+import { RemindersService } from './agenda/reminders.service.ts';
 import { serviceInputSchema, ServicesService } from './agenda/services.service.ts';
 import { NotesService, noteInputSchema } from './clients/notes.service.ts';
 import { isMessage, translate } from './messages.ts';
@@ -31,16 +34,19 @@ export interface AppOptions {
   /** Adresse publique de l'app web (liens dans les courriels). */
   readonly appUrl: string;
   readonly superAdminEmails: readonly string[];
+  /** `null` : abonnements désactivés, aucune limite. */
+  readonly billing: BillingGateway | null;
 }
 
 const uuidOf = (value: unknown) => z.uuid().parse(value);
 
 /** Contrôleurs minces : validation à l'entrée, droit exigé, puis un service. */
-export function createApp({ db, identity, mailer, cipher, appUrl, superAdminEmails }: AppOptions): { app: Express; outbox: OutboxService; appointmentForms: AppointmentFormsService } {
-  const auth = new AuthService(db, identity, superAdminEmails);
+export function createApp({ db, identity, mailer, cipher, appUrl, superAdminEmails, billing: gateway }: AppOptions): { app: Express; outbox: OutboxService; appointmentForms: AppointmentFormsService; reminders: RemindersService } {
+  const auth = new AuthService(db, identity, superAdminEmails, gateway !== null);
+  const billing = new BillingService(db, gateway, appUrl);
   const audit = new AuditService(db);
-  const clients = new ClientsService(db, cipher);
-  const team = new TeamService(db, identity, appUrl);
+  const clients = new ClientsService(db, cipher, billing);
+  const team = new TeamService(db, identity, appUrl, billing);
   const centersService = new CentersService(db, identity, team);
   const templates = new FormTemplatesService(db);
   const forms = new ClientFormsService(db, cipher, appUrl);
@@ -48,6 +54,7 @@ export function createApp({ db, identity, mailer, cipher, appUrl, superAdminEmai
   const services = new ServicesService(db);
   const appointmentForms = new AppointmentFormsService(db, appUrl);
   const appointments = new AppointmentsService(db, appointmentForms);
+  const reminders = new RemindersService(db);
   const outbox = new OutboxService(db, mailer);
 
   const app = express();
@@ -60,6 +67,11 @@ export function createApp({ db, identity, mailer, cipher, appUrl, superAdminEmai
     // Dossiers de santé : rien dans le cache du navigateur ni d'un intermédiaire.
     res.setHeader('Cache-Control', 'no-store');
     next();
+  });
+  // Avant `express.json` : la signature de Stripe porte sur les octets exacts.
+  api.post('/stripe/avis', express.raw({ type: 'application/json', limit: '1mb' }), async (req, res) => {
+    await billing.handleEvent(req.body as Buffer, req.header('stripe-signature') ?? '');
+    res.sendStatus(204);
   });
   api.use(express.json({ limit: '1mb' }));
 
@@ -158,6 +170,21 @@ export function createApp({ db, identity, mailer, cipher, appUrl, superAdminEmai
     res.sendStatus(204);
   });
 
+  api
+    .route('/centre')
+    .all(requirePermission('center:manage'))
+    .get(async (_req, res) => void res.json(await billing.get(centerActorOf(res))))
+    .put(async (req, res) => {
+      await billing.updateDetails(centerActorOf(res), centerDetailsSchema.parse(req.body));
+      res.sendStatus(204);
+    });
+  api.post('/centre/abonnement', requirePermission('center:manage'), async (req, res) => void res.json(await billing.checkout(centerActorOf(res), checkoutSchema.parse(req.body).plan)));
+  api.post('/centre/portail', requirePermission('center:manage'), async (_req, res) => void res.json(await billing.portal(centerActorOf(res))));
+  api.post('/centre/actualiser', requirePermission('center:manage'), async (_req, res) => {
+    await billing.refresh(centerActorOf(res));
+    res.sendStatus(204);
+  });
+
   api.get('/journal', requirePermission('journal:read'), async (req, res) => {
     res.json(await audit.list(centerActorOf(res), z.uuid().optional().parse(req.query['dossier'])));
   });
@@ -191,7 +218,7 @@ export function createApp({ db, identity, mailer, cipher, appUrl, superAdminEmai
 
   api.use((_req, _res, next) => next(new NotFoundError('Adresse inconnue')));
   app.use(errorHandler);
-  return { app, outbox, appointmentForms };
+  return { app, outbox, appointmentForms, reminders };
 }
 
 /** Nos messages seulement : ceux de zod sont techniques, et en anglais. */

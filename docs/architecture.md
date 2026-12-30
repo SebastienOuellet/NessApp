@@ -32,6 +32,19 @@
 - Formulaire « à chaque rendez-vous » : il doit être signé après la visite précédente et dans les 14 jours avant le soin.
 - Client sans courriel : rien ne part, l'agenda montre « À remplir » et le responsable l'ouvre au salon depuis le dossier.
 
+- Le client reçoit une confirmation, un avis si l'heure change ou si le rendez-vous est annulé, et un rappel 24 heures avant
+  (sauf s'il a réservé à moins de 36 heures). Le soin n'est jamais nommé dans ces courriels.
+
+## Abonnements
+
+- Forfaits et limites : `PLANS` dans `packages/domain/src/billing.ts`. Aucun numéro de carte ne passe par NessApp : le
+  paiement, les factures et le désabonnement se font sur les pages de Stripe.
+- Un avis de Stripe est seulement un signal : `BillingService.sync` relit toujours l'abonnement chez Stripe, sous verrou.
+  L'ordre et les doublons n'ont donc pas d'effet.
+- Essai de 7 jours, puis lecture seule (`WRITE_PERMISSIONS`). Les dossiers restent consultables, rien n'est effacé, et les
+  rappels des rendez-vous déjà pris partent encore. Un paiement en retard ne bloque rien tant que Stripe réessaie.
+- Sans `STRIPE_SECRET_KEY`, tout ceci est désactivé et rien n'est limité.
+
 ## Langues
 
 - Le personnel choisit sa langue (`users.locale`) ; un nouvel employé reçoit celle de son centre. Pendant une session « en
@@ -40,5 +53,5 @@
 
 ## Pas encore fait
 
-Rappels de rendez-vous, photos, abonnements Stripe, app Flutter, transfert des données de l'ancienne app (pas pour
+Photos, inscription en ligne d'un nouveau centre, app Flutter, transfert des données de l'ancienne app (pas pour
 l'instant).

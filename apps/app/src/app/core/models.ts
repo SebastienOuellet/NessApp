@@ -1,4 +1,4 @@
-import type { Answers, AppointmentStatus, CenterStatus, FormDefinition, Locale, Localized, RefillReason, Role } from '@nessapp/domain';
+import type { Answers, AppointmentStatus, CenterStatus, FormDefinition, Locale, Localized, PlanId, RefillReason, Role } from '@nessapp/domain';
 
 export interface Profile {
   readonly id: string;
@@ -7,7 +7,7 @@ export interface Profile {
   readonly lastName: string;
   readonly role: Role;
   readonly locale: Locale;
-  readonly center: { readonly id: string; readonly name: string; readonly timeZone: string } | null;
+  readonly center: { readonly id: string; readonly name: string; readonly timeZone: string; /** Faux : ni abonnement ni essai, lecture seule. */ readonly writable: boolean } | null;
   readonly impersonator: { readonly email: string; readonly expiresAt: string } | null;
 }
 
@@ -57,6 +57,10 @@ export interface CenterSummary {
 }
 
 export interface CenterDetail extends Pick<CenterSummary, 'id' | 'name' | 'status' | 'createdAt'> {
+  readonly plan: PlanId | null;
+  readonly trialEndsAt: string;
+  /** État chez Stripe ; `null` = jamais abonné. */
+  readonly subscriptionStatus: string | null;
   readonly users: readonly Member[];
 }
 
@@ -172,4 +176,22 @@ export interface Note {
   readonly createdAt: string;
   readonly author: string;
   readonly text: string;
+}
+
+/** « Mon centre », pour le responsable. */
+export interface MyCenter {
+  readonly name: string;
+  readonly phone: string | null;
+  readonly address: string | null;
+  readonly usage: { readonly clients: number; readonly users: number };
+  /** `null` : abonnements désactivés. */
+  readonly subscription: {
+    readonly plan: PlanId | null;
+    readonly live: boolean;
+    readonly pastDue: boolean;
+    readonly trialEndsAt: string;
+    readonly renewsAt: string | null;
+    readonly endsAt: string | null;
+    readonly hasCustomer: boolean;
+  } | null;
 }

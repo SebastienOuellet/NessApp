@@ -1,5 +1,7 @@
+import { DatePipe } from '@angular/common';
 import { ChangeDetectionStrategy, Component, effect, inject, input, signal } from '@angular/core';
 import { RouterLink } from '@angular/router';
+import { PLANS } from '@nessapp/domain';
 import { messageOf } from '../../core/api';
 import { AuthService } from '../../core/auth.service';
 import { CentersStore } from '../../core/centers.store';
@@ -8,7 +10,7 @@ import { formValues } from '../../shared/form-values';
 
 @Component({
   selector: 'ness-center-page',
-  imports: [RouterLink],
+  imports: [DatePipe, RouterLink],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
     <a routerLink="/admin/centres" class="link">Retour aux centres</a>
@@ -25,6 +27,11 @@ import { formValues } from '../../shared/form-values';
           {{ center.status === 'active' ? 'Suspendre l’accès' : 'Réactiver l’accès' }}
         </button>
       </div>
+
+      <p class="mb-5 text-muted">
+        Forfait : {{ center.plan ? plans[center.plan].name.fr : 'aucun, lecture seule si Stripe est configuré' }}.
+        {{ center.subscriptionStatus ? 'État chez Stripe : ' + center.subscriptionStatus : 'Essai jusqu’au ' + (center.trialEndsAt | date: 'yyyy-MM-dd') }}.
+      </p>
 
       <h2 class="mb-2">Utilisateurs</h2>
       <ul class="divide-y divide-line rounded-xl border border-line bg-surface">
@@ -60,6 +67,7 @@ import { formValues } from '../../shared/form-values';
 })
 export class CenterPage {
   readonly id = input.required<string>();
+  protected readonly plans = PLANS;
   protected readonly store = inject(CentersStore);
   private readonly auth = inject(AuthService);
   protected readonly target = signal<Member | null>(null);

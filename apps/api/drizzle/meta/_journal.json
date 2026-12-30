@@ -22,6 +22,13 @@
       "when": 1798672395930,
       "tag": "0002_agenda",
       "breakpoints": true
+    },
+    {
+      "idx": 3,
+      "version": "7",
+      "when": 1798672964733,
+      "tag": "0003_abonnements",
+      "breakpoints": true
     }
   ]
 }

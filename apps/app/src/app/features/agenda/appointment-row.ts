@@ -35,7 +35,7 @@ import type { Appointment } from '../../core/models';
       }
       @for (form of a.missingForms; track form.templateId) {
         <span class="tag" [class.bg-rose-light!]="!form.pending" [class.text-rose-dark!]="!form.pending">
-          {{ form.pending ? t('En attente du client', 'Waiting for client') : t('À remplir', 'To complete') }} : {{ pick(form.name) }}
+          {{ form.pending ? t('En attente du client :', 'Waiting for client:') : t('À remplir :', 'To complete:') }} {{ pick(form.name) }}
         </span>
       }
     }

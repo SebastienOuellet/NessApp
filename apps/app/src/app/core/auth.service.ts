@@ -1,5 +1,5 @@
 import { computed, inject, Injectable, signal } from '@angular/core';
-import { can, toLocalTime, type Locale, type Permission } from '@nessapp/domain';
+import { can, toLocalTime, WRITE_PERMISSIONS, type Locale, type Permission } from '@nessapp/domain';
 import { Api, messageOf } from './api';
 import { AUTH_PORT } from './auth.port';
 import { Browser } from './browser';
@@ -37,7 +37,8 @@ export class AuthService {
 
   can(permission: Permission): boolean {
     const profile = this.profile();
-    return profile !== null && can(profile.role, permission);
+    if (!profile || !can(profile.role, permission)) return false;
+    return profile.center?.writable !== false || !WRITE_PERMISSIONS.includes(permission);
   }
 
   /** Vrai si la personne est entrée ; sinon `error` dit pourquoi. */
@@ -84,6 +85,11 @@ export class AuthService {
     setLocale(value, !profile?.impersonator);
     // Au pire, l'ancienne langue revient à la prochaine connexion.
     if (profile) await this.api.put('/me/langue', { locale: value }).catch(() => undefined);
+  }
+
+  /** Relit le profil : nom du centre ou abonnement changé. */
+  async reload(): Promise<void> {
+    this.profile.set(await this.api.get<Profile>('/me'));
   }
 
   devAccounts(): Promise<readonly DevAccount[]> {

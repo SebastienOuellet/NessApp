@@ -11,6 +11,7 @@
     "start": "pnpm --filter @nessapp/app start",
     "api": "pnpm --filter @nessapp/api dev",
     "api:local": "pnpm --filter @nessapp/api dev:local",
+    "stripe:setup": "pnpm --filter @nessapp/api stripe:setup",
     "build": "pnpm -r build",
     "test": "pnpm -r test",
     "typecheck": "pnpm -r typecheck"

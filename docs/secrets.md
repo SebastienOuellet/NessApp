@@ -30,3 +30,14 @@ node -e "console.log(require('crypto').randomBytes(32).toString('base64'))"
 3. Configuration web (publique) : la mettre dans `apps/app/src/environments/environment.ts`.
 
 En production, l'API refuse de démarrer sans Firebase, base de données, clé de chiffrement et SMTP.
+
+## Stripe (à configurer)
+
+1. Dans Stripe, en mode test, activer « Tax ». Mettre la clé secrète de test dans `STRIPE_SECRET_KEY`.
+2. Créer les forfaits et le portail client : `pnpm stripe:setup` (sans danger à relancer).
+3. Ajouter un point de réception des avis vers `https://…/api/stripe/avis`, avec les événements
+   `customer.subscription.created`, `.updated` et `.deleted`. Mettre son secret dans `STRIPE_WEBHOOK_SECRET`.
+   En local : `stripe listen --forward-to localhost:3400/api/stripe/avis` affiche ce secret.
+
+Hors production, l'API refuse une vraie clé. Dès que Stripe est configuré, un centre dont l'essai est terminé passe en
+lecture seule : prolonger d'abord `centers.trial_ends_at` des centres existants.
