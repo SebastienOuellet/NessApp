@@ -5,11 +5,12 @@ import { ClientsStore } from '../../core/clients.store';
 import { ClientForms } from '../forms/client-forms';
 import { ClientAppointments } from './client-appointments';
 import { ClientNotes } from './client-notes';
+import { ClientPhotos } from './client-photos';
 import { t } from '../../core/i18n';
 
 @Component({
   selector: 'ness-client-page',
-  imports: [ClientAppointments, ClientForms, ClientNotes, RouterLink],
+  imports: [ClientAppointments, ClientForms, ClientNotes, ClientPhotos, RouterLink],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
     <a routerLink="/clients" class="link">{{ t('Retour aux clients', 'Back to clients') }}</a>
@@ -46,6 +47,7 @@ import { t } from '../../core/i18n';
       </dl>
       <ness-client-appointments [clientId]="client.id" />
       <ness-client-notes [clientId]="client.id" />
+      <ness-client-photos [clientId]="client.id" />
       <ness-client-forms [clientId]="client.id" />
     } @else if (store.loading()) {
       <p class="mt-4 text-muted">{{ t('Chargement…', 'Loading…') }}</p>

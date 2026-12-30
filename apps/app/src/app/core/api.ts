@@ -28,23 +28,32 @@ export class Api {
   private readonly port = inject(AUTH_PORT);
   private readonly browser = inject(Browser);
 
-  get<T>(path: string): Promise<T> {
-    return this.request('GET', path);
+  async get<T>(path: string): Promise<T> {
+    return this.json<T>(await this.request('GET', path));
   }
-  post<T>(path: string, body: unknown): Promise<T> {
-    return this.request('POST', path, body);
+  async getBlob(path: string): Promise<Blob> {
+    return (await this.request('GET', path)).blob();
   }
-  put<T = void>(path: string, body: unknown): Promise<T> {
-    return this.request('PUT', path, body);
+  /** `body` : un fichier part tel quel, le reste en JSON. */
+  async post<T>(path: string, body: unknown): Promise<T> {
+    return this.json<T>(await this.request('POST', path, body));
   }
-  patch<T = void>(path: string, body: unknown): Promise<T> {
-    return this.request('PATCH', path, body);
+  async put<T = void>(path: string, body: unknown): Promise<T> {
+    return this.json<T>(await this.request('PUT', path, body));
   }
-  delete(path: string): Promise<void> {
-    return this.request('DELETE', path);
+  async patch<T = void>(path: string, body: unknown): Promise<T> {
+    return this.json<T>(await this.request('PATCH', path, body));
+  }
+  async delete(path: string): Promise<void> {
+    await this.request('DELETE', path);
   }
 
-  private async request<T>(method: string, path: string, body?: unknown): Promise<T> {
+  private async json<T>(res: Response): Promise<T> {
+    return res.status === 204 ? (undefined as T) : ((await res.json()) as T);
+  }
+
+  private async request(method: string, path: string, body?: unknown): Promise<Response> {
+    const file = body instanceof Blob;
     const token = await this.port.token();
     const impersonation = this.browser.impersonation();
     let res: Response;
@@ -55,14 +64,14 @@ export class Api {
           'Accept-Language': locale(),
           ...(token ? { Authorization: `Bearer ${token}` } : {}),
           ...(impersonation ? { 'X-Impersonation': impersonation } : {}),
-          ...(body !== undefined ? { 'Content-Type': 'application/json' } : {}),
+          ...(body !== undefined ? { 'Content-Type': file ? body.type : 'application/json' } : {}),
         },
-        ...(body !== undefined ? { body: JSON.stringify(body) } : {}),
+        ...(body !== undefined ? { body: file ? body : JSON.stringify(body) } : {}),
       });
     } catch {
       throw new ApiError(0, t('Le serveur ne répond pas. Vérifiez votre connexion.', 'The server is not responding. Check your connection.'));
     }
-    if (res.ok) return res.status === 204 ? (undefined as T) : ((await res.json()) as T);
+    if (res.ok) return res;
     const payload = (await res.json().catch(() => null)) as { error?: string; code?: string } | null;
     if (payload?.code === 'impersonation-ended') {
       this.browser.setImpersonation(null);

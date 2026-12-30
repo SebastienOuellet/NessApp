@@ -171,6 +171,14 @@ export interface AppointmentInput {
   readonly durationMinutes: number;
 }
 
+export interface Photo {
+  readonly id: string;
+  readonly createdAt: string;
+  readonly author: string;
+  /** Vignette, en adresse `data:`. */
+  readonly thumbnail: string;
+}
+
 export interface Note {
   readonly id: string;
   readonly createdAt: string;

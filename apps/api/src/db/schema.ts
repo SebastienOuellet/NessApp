@@ -1,5 +1,5 @@
 import { sql } from 'drizzle-orm';
-import { boolean, check, foreignKey, index, integer, jsonb, pgTable, primaryKey, smallint, text, timestamp, unique, uniqueIndex, uuid } from 'drizzle-orm/pg-core';
+import { boolean, check, customType, foreignKey, index, integer, jsonb, pgTable, primaryKey, smallint, text, timestamp, unique, uniqueIndex, uuid } from 'drizzle-orm/pg-core';
 import { APPOINTMENT_STATUSES, CENTER_STATUSES, LOCALES, PLAN_IDS, ROLES, type FormDefinition } from '@nessapp/domain';
 
 /**
@@ -245,6 +245,27 @@ export const treatmentNotes = pgTable(
     foreignKey({ columns: [t.clientId, t.centerId], foreignColumns: [clients.id, clients.centerId] }),
     foreignKey({ columns: [t.authorId, t.centerId], foreignColumns: [users.id, users.centerId] }),
     index('treatment_notes_client_idx').on(t.clientId, t.createdAt),
+  ],
+);
+
+const bytes = customType<{ data: Buffer; driverData: Uint8Array }>({ dataType: () => 'bytea', fromDriver: (value) => Buffer.from(value) });
+
+/** Photo d'un dossier (JPEG), chiffrée. */
+export const clientPhotos = pgTable(
+  'client_photos',
+  {
+    id: id(),
+    centerId: uuid('center_id').notNull(),
+    clientId: uuid('client_id').notNull(),
+    authorId: uuid('author_id').notNull(),
+    contentEncrypted: bytes('content_encrypted').notNull(),
+    thumbnailEncrypted: bytes('thumbnail_encrypted').notNull(),
+    createdAt: createdAt(),
+  },
+  (t) => [
+    foreignKey({ columns: [t.clientId, t.centerId], foreignColumns: [clients.id, clients.centerId] }),
+    foreignKey({ columns: [t.authorId, t.centerId], foreignColumns: [users.id, users.centerId] }),
+    index('client_photos_client_idx').on(t.clientId, t.createdAt),
   ],
 );
 

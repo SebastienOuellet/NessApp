@@ -21,6 +21,7 @@ import { agendaQuerySchema, appointmentInputSchema, AppointmentsService, appoint
 import { RemindersService } from './agenda/reminders.service.ts';
 import { serviceInputSchema, ServicesService } from './agenda/services.service.ts';
 import { NotesService, noteInputSchema } from './clients/notes.service.ts';
+import { PHOTO_LIMIT, PhotosService } from './clients/photos.service.ts';
 import { isMessage, translate } from './messages.ts';
 import type { Mailer } from './mail/mailer.ts';
 import { OutboxService } from './mail/outbox.service.ts';
@@ -51,6 +52,7 @@ export function createApp({ db, identity, mailer, cipher, appUrl, superAdminEmai
   const templates = new FormTemplatesService(db);
   const forms = new ClientFormsService(db, cipher, appUrl);
   const notes = new NotesService(db, cipher);
+  const photos = new PhotosService(db, cipher);
   const services = new ServicesService(db);
   const appointmentForms = new AppointmentFormsService(db, appUrl);
   const appointments = new AppointmentsService(db, appointmentForms);
@@ -131,6 +133,20 @@ export function createApp({ db, identity, mailer, cipher, appUrl, superAdminEmai
     .get(requirePermission('clients:read'), async (req, res) => void res.json(await notes.list(centerActorOf(res), uuidOf(req.params['id']))))
     .post(requirePermission('notes:write'), async (req, res) => {
       await notes.add(centerActorOf(res), uuidOf(req.params['id']), noteInputSchema.parse(req.body).text);
+      res.sendStatus(204);
+    });
+  // `notes:write` : qui fait le soin prend aussi les photos.
+  api
+    .route('/clients/:id/photos')
+    .get(requirePermission('clients:read'), async (req, res) => void res.json(await photos.list(centerActorOf(res), uuidOf(req.params['id']))))
+    .post(requirePermission('notes:write'), express.raw({ type: 'image/*', limit: PHOTO_LIMIT }), async (req, res) => {
+      res.status(201).json(await photos.add(centerActorOf(res), uuidOf(req.params['id']), req.body));
+    });
+  api
+    .route('/photos/:id')
+    .get(requirePermission('clients:read'), async (req, res) => void res.type('jpeg').send(await photos.read(centerActorOf(res), uuidOf(req.params['id']))))
+    .delete(requirePermission('clients:write'), async (req, res) => {
+      await photos.remove(centerActorOf(res), uuidOf(req.params['id']));
       res.sendStatus(204);
     });
   api.get('/clients/:id/rendez-vous', requirePermission('agenda:read'), async (req, res) => {
@@ -234,7 +250,7 @@ const errorHandler: ErrorRequestHandler = (error: unknown, req, res, next) => {
   else if (error instanceof ForbiddenError) res.status(403).json({ error: t(error.message) });
   else if (error instanceof NotFoundError) res.status(404).json({ error: t(error.message) });
   else if (error instanceof BusinessRuleError) res.status(422).json({ error: t(error.message), code: error.code });
-  else if (isHttpError(error)) res.status(error.status).json({ error: t('Demande invalide') });
+  else if (isHttpError(error)) res.status(error.status).json({ error: t(error.status === 413 ? 'Fichier trop lourd' : 'Demande invalide') });
   else {
     // Le détail reste dans les journaux du serveur : une erreur SQL peut contenir des données.
     console.error(error);

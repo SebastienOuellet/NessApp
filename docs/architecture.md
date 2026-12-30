@@ -45,6 +45,13 @@
   rappels des rendez-vous déjà pris partent encore. Un paiement en retard ne bloque rien tant que Stripe réessaie.
 - Sans `STRIPE_SECRET_KEY`, tout ceci est désactivé et rien n'est limité.
 
+## Photos
+
+- Jointes au dossier par la personne qui fait le soin ; seul le responsable en supprime, définitivement.
+- L'API redresse, réduit (2000 px) et réencode chaque photo : la position GPS et les données du téléphone disparaissent.
+- Chiffrées dans la base (`client_photos`), environ 0,5 Mo chacune. Si la base devient trop lourde, déplacer
+  `content_encrypted` vers un stockage de fichiers : le contenu y resterait chiffré.
+
 ## Langues
 
 - Le personnel choisit sa langue (`users.locale`) ; un nouvel employé reçoit celle de son centre. Pendant une session « en
@@ -53,5 +60,5 @@
 
 ## Pas encore fait
 
-Photos, inscription en ligne d'un nouveau centre, app Flutter, transfert des données de l'ancienne app (pas pour
+Inscription en ligne d'un nouveau centre, app Flutter, transfert des données de l'ancienne app (pas pour
 l'instant).
