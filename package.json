@@ -1,0 +1,23 @@
+{
+  "name": "nessapp",
+  "private": true,
+  "description": "NessApp : gestion de salons d'esthétique (rendez-vous, dossiers clients, formulaires de santé, abonnements)",
+  "packageManager": "pnpm@10.28.0",
+  "engines": {
+    "node": ">=26.15.1 <27"
+  },
+  "scripts": {
+    "preinstall": "npx only-allow pnpm",
+    "start": "pnpm --filter @nessapp/app start",
+    "api": "pnpm --filter @nessapp/api dev",
+    "api:local": "pnpm --filter @nessapp/api dev:local",
+    "build": "pnpm -r build",
+    "test": "pnpm -r test",
+    "typecheck": "pnpm -r typecheck"
+  },
+  "devDependencies": {
+    "@types/node": "^26.6.11",
+    "typescript": "^7.0.2",
+    "vitest": "^5.1.2"
+  }
+}

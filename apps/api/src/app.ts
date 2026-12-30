@@ -1,0 +1,133 @@
+import express, { type ErrorRequestHandler, type Express } from 'express';
+import { asc, eq, isNull } from 'drizzle-orm';
+import { z } from 'zod';
+import { centerInputSchema, CentersService, centerUpdateSchema, impersonationInputSchema } from './admin/centers.service.ts';
+import { AuditService } from './audit/audit.service.ts';
+import { actorOf, centerActorOf, requirePermission } from './auth/actor.ts';
+import { AuthService } from './auth/auth.service.ts';
+import { DevIdentity, type IdentityProvider } from './auth/identity.ts';
+import { clientInputSchema, clientListSchema, ClientsService } from './clients/clients.service.ts';
+import type { FieldCipher } from './crypto/field-cipher.ts';
+import type { Db } from './db/client.ts';
+import { centers, users } from './db/schema.ts';
+import { BusinessRuleError, ForbiddenError, NotFoundError } from './errors.ts';
+import type { Mailer } from './mail/mailer.ts';
+import { OutboxService } from './mail/outbox.service.ts';
+import { memberUpdateSchema, personSchema, TeamService } from './team/team.service.ts';
+
+export interface AppOptions {
+  readonly db: Db;
+  readonly identity: IdentityProvider;
+  readonly mailer: Mailer;
+  readonly cipher: FieldCipher;
+  /** Adresse publique de l'app web (liens dans les courriels). */
+  readonly appUrl: string;
+  readonly superAdminEmails: readonly string[];
+}
+
+const uuidOf = (value: unknown) => z.uuid().parse(value);
+
+/** Contrôleurs minces : validation à l'entrée, droit exigé, puis un service. */
+export function createApp({ db, identity, mailer, cipher, appUrl, superAdminEmails }: AppOptions): { app: Express; outbox: OutboxService } {
+  const auth = new AuthService(db, identity, superAdminEmails);
+  const audit = new AuditService(db);
+  const clients = new ClientsService(db, cipher);
+  const team = new TeamService(db, identity, appUrl);
+  const centersService = new CentersService(db, identity, team);
+  const outbox = new OutboxService(db, mailer);
+
+  const app = express();
+  app.disable('x-powered-by');
+  app.get('/health', (_req, res) => void res.json({ ok: true }));
+
+  const api = express.Router();
+  app.use('/api', api);
+  api.use((_req, res, next) => {
+    // Dossiers de santé : rien dans le cache du navigateur ni d'un intermédiaire.
+    res.setHeader('Cache-Control', 'no-store');
+    next();
+  });
+  api.use(express.json({ limit: '1mb' }));
+
+  // Comptes fictifs offerts par la page de connexion ; n'existe qu'avec l'identité de développement.
+  if (identity instanceof DevIdentity)
+    api.get('/dev/comptes', async (_req, res) => {
+      res.json(
+        await db
+          .select({ email: users.email, role: users.role, center: centers.name })
+          .from(users)
+          .leftJoin(centers, eq(centers.id, users.centerId))
+          .where(isNull(users.disabledAt))
+          .orderBy(asc(centers.name), asc(users.role)),
+      );
+    });
+
+  api.use(auth.authenticate);
+  api.get('/me', (_req, res) => void res.json(actorOf(res)));
+
+  api
+    .route('/clients')
+    .get(requirePermission('clients:read'), async (req, res) => void res.json(await clients.list(centerActorOf(res), clientListSchema.parse(req.query))))
+    .post(requirePermission('clients:write'), async (req, res) => void res.status(201).json(await clients.create(centerActorOf(res), clientInputSchema.parse(req.body))));
+  api
+    .route('/clients/:id')
+    .get(requirePermission('clients:read'), async (req, res) => void res.json(await clients.get(centerActorOf(res), uuidOf(req.params['id']))))
+    .put(requirePermission('clients:write'), async (req, res) => void res.json(await clients.update(centerActorOf(res), uuidOf(req.params['id']), clientInputSchema.parse(req.body))));
+  api.put('/clients/:id/archive', requirePermission('clients:write'), async (req, res) => {
+    await clients.setArchived(centerActorOf(res), uuidOf(req.params['id']), z.object({ archived: z.boolean() }).parse(req.body).archived);
+    res.sendStatus(204);
+  });
+
+  api
+    .route('/equipe')
+    .all(requirePermission('team:manage'))
+    .get(async (_req, res) => void res.json(await team.list(centerActorOf(res).center.id)))
+    .post(async (req, res) => void res.status(201).json(await team.addEmployee(centerActorOf(res), personSchema.parse(req.body))));
+  api.patch('/equipe/:id', requirePermission('team:manage'), async (req, res) => {
+    await team.setDisabled(centerActorOf(res), uuidOf(req.params['id']), memberUpdateSchema.parse(req.body).disabled);
+    res.sendStatus(204);
+  });
+
+  api.get('/journal', requirePermission('journal:read'), async (req, res) => {
+    res.json(await audit.list(centerActorOf(res), z.uuid().optional().parse(req.query['dossier'])));
+  });
+
+  const admin = express.Router();
+  api.use('/admin', requirePermission('centers:manage'), admin);
+  admin.get('/centres', async (_req, res) => void res.json(await centersService.list()));
+  admin.post('/centres', async (req, res) => void res.status(201).json(await centersService.create(actorOf(res), centerInputSchema.parse(req.body))));
+  admin.get('/centres/:id', async (req, res) => void res.json(await centersService.get(uuidOf(req.params.id))));
+  admin.patch('/centres/:id', async (req, res) => {
+    await centersService.setStatus(actorOf(res), uuidOf(req.params.id), centerUpdateSchema.parse(req.body).status);
+    res.sendStatus(204);
+  });
+  admin.post('/en-tant-que', async (req, res) => void res.status(201).json(await centersService.startImpersonation(actorOf(res), impersonationInputSchema.parse(req.body))));
+  admin.delete('/en-tant-que/:id', async (req, res) => {
+    await centersService.endImpersonation(actorOf(res), uuidOf(req.params.id));
+    res.sendStatus(204);
+  });
+
+  api.use((_req, _res, next) => next(new NotFoundError('Adresse inconnue')));
+  app.use(errorHandler);
+  return { app, outbox };
+}
+
+const errorHandler: ErrorRequestHandler = (error: unknown, _req, res, next) => {
+  if (res.headersSent) return next(error);
+  if (error instanceof z.ZodError) res.status(400).json({ error: error.issues[0]?.message ?? 'Demande invalide' });
+  else if (error instanceof ForbiddenError) res.status(403).json({ error: error.message });
+  else if (error instanceof NotFoundError) res.status(404).json({ error: error.message });
+  else if (error instanceof BusinessRuleError) res.status(422).json({ error: error.message });
+  else if (isHttpError(error)) res.status(error.status).json({ error: 'Demande invalide' });
+  else {
+    // Le détail reste dans les journaux du serveur : une erreur SQL peut contenir des données.
+    console.error(error);
+    res.status(500).json({ error: 'Erreur inattendue' });
+  }
+};
+
+/** Erreurs 4xx d'Express (JSON illisible, corps trop gros). */
+const isHttpError = (e: unknown): e is { status: number } => {
+  const status = (e as { status?: unknown } | null)?.status;
+  return typeof status === 'number' && status >= 400 && status < 500;
+};

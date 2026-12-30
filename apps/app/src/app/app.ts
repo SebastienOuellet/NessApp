@@ -1,0 +1,69 @@
+import { DatePipe } from '@angular/common';
+import { ChangeDetectionStrategy, Component, computed, inject } from '@angular/core';
+import { RouterLink, RouterLinkActive, RouterOutlet } from '@angular/router';
+import type { Permission } from '@nessapp/domain';
+import { AuthService } from './core/auth.service';
+
+const NAV: readonly { readonly path: string; readonly label: string; readonly permission: Permission }[] = [
+  { path: '/clients', label: 'Clients', permission: 'clients:read' },
+  { path: '/equipe', label: 'Équipe', permission: 'team:manage' },
+  { path: '/journal', label: 'Journal', permission: 'journal:read' },
+  { path: '/admin/centres', label: 'Centres', permission: 'centers:manage' },
+];
+
+@Component({
+  selector: 'ness-root',
+  imports: [RouterOutlet, RouterLink, RouterLinkActive, DatePipe],
+  changeDetection: ChangeDetectionStrategy.OnPush,
+  template: `
+    @if (auth.profile(); as me) {
+      <div class="sticky top-0 z-10">
+        @if (me.impersonator; as admin) {
+          <div class="flex flex-wrap items-center justify-center gap-x-4 gap-y-1 bg-rose-dark px-4 py-2 text-sm text-white" role="status">
+            <span>
+              Vous agissez en tant que <strong>{{ name() }}</strong> ({{ me.center?.name }}), jusqu’à {{ admin.expiresAt | date: 'HH:mm' }}.
+            </span>
+            <button type="button" class="min-h-9 rounded-lg border border-white/60 px-3 font-medium hover:bg-white/15" (click)="auth.stopImpersonating()">
+              Revenir à mon compte
+            </button>
+          </div>
+        }
+        <header class="border-b border-line bg-surface">
+          <div class="mx-auto flex max-w-5xl flex-wrap items-center gap-x-6 gap-y-1 px-4 py-2">
+            <a [routerLink]="auth.home()" class="flex items-center gap-2 font-display text-2xl">
+              <img src="logo.png" alt="" width="99" height="175" class="h-9 w-auto" />
+              NessApp
+            </a>
+            <nav class="order-last -mx-2 flex w-full gap-1 overflow-x-auto sm:order-none sm:mx-0 sm:w-auto sm:flex-1" aria-label="Menu principal">
+              @for (item of nav(); track item.path) {
+                <a
+                  [routerLink]="item.path"
+                  routerLinkActive="bg-surface-2 text-fg!"
+                  ariaCurrentWhenActive="page"
+                  class="flex min-h-11 items-center rounded-lg px-3 font-medium text-muted hover:text-fg"
+                  >{{ item.label }}</a
+                >
+              }
+            </nav>
+            <div class="ml-auto flex items-center gap-3 text-sm sm:ml-0">
+              <span class="text-right leading-tight">
+                <span class="block font-medium">{{ name() }}</span>
+                <span class="text-muted">{{ me.center?.name ?? 'Super admin' }}</span>
+              </span>
+              <button type="button" class="btn" (click)="auth.signOut()">Quitter</button>
+            </div>
+          </div>
+        </header>
+      </div>
+    }
+    <main class="mx-auto max-w-5xl px-4 py-6"><router-outlet /></main>
+  `,
+})
+export class App {
+  protected readonly auth = inject(AuthService);
+  protected readonly nav = computed(() => NAV.filter((item) => this.auth.can(item.permission)));
+  protected readonly name = computed(() => {
+    const me = this.auth.profile();
+    return me ? `${me.firstName} ${me.lastName}`.trim() || me.email : '';
+  });
+}

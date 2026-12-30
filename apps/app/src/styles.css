@@ -1,0 +1,74 @@
+@import 'tailwindcss';
+@import '@fontsource/poppins/400.css';
+@import '@fontsource/poppins/500.css';
+@import '@fontsource/poppins/600.css';
+@import '@fontsource/dm-serif-display/400.css';
+
+/* Thème NessApp : les teintes de l'ancienne app (sauge, ardoise, sable, vieux rose), foncées où le contraste l'exige. */
+@theme {
+  --color-bg: #f6f4f1;
+  --color-surface: #ffffff;
+  --color-surface-2: #ece8e3;
+  --color-line: #dcd5ce;
+  --color-fg: #2b3538;
+  --color-muted: #5d696c;
+  --color-accent: #4f6168;
+  --color-accent-dark: #3f4f55;
+  --color-sage: #afb7ab;
+  --color-rose: #ccafad;
+  --color-rose-dark: #7d4340;
+  --color-rose-light: #f5eae9;
+  --font-sans: 'Poppins', ui-sans-serif, system-ui, sans-serif;
+  --font-display: 'DM Serif Display', ui-serif, Georgia, serif;
+}
+
+html,
+body {
+  @apply min-h-full bg-bg font-sans text-fg antialiased;
+}
+
+@layer base {
+  h1,
+  h2 {
+    @apply font-display font-normal;
+  }
+  h1 {
+    @apply text-3xl;
+  }
+  h2 {
+    @apply text-xl;
+  }
+  button:not(:disabled),
+  select {
+    cursor: pointer;
+  }
+  :focus-visible {
+    @apply outline-2 outline-offset-2 outline-accent;
+  }
+}
+
+/* 44 px de haut : l'app sert aussi sur une tablette, dans la salle de soin. */
+@utility btn {
+  @apply inline-flex min-h-11 items-center justify-center rounded-lg border border-line bg-surface px-4 font-medium whitespace-nowrap transition-colors hover:border-accent disabled:cursor-not-allowed disabled:opacity-50;
+}
+@utility btn-primary {
+  @apply inline-flex min-h-11 items-center justify-center rounded-lg bg-accent px-5 font-medium whitespace-nowrap text-white transition-colors hover:bg-accent-dark disabled:cursor-not-allowed disabled:opacity-50;
+}
+@utility panel {
+  @apply rounded-xl border border-line bg-surface p-5;
+}
+@utility label {
+  @apply mb-1 block text-sm font-medium text-muted;
+}
+@utility field {
+  @apply min-h-11 w-full rounded-lg border border-line bg-surface px-3 py-2;
+}
+@utility link {
+  @apply font-medium text-accent underline underline-offset-4 hover:text-accent-dark;
+}
+@utility alert {
+  @apply rounded-lg bg-rose-light p-3 text-sm text-rose-dark;
+}
+@utility tag {
+  @apply inline-block rounded-full bg-surface-2 px-2.5 py-0.5 text-xs font-medium text-fg;
+}

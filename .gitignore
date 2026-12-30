@@ -1,0 +1,33 @@
+# Dépendances
+node_modules/
+.pnpm-store/
+
+# Build
+dist/
+out-tsc/
+.angular/
+coverage/
+*.tsbuildinfo
+
+# Secrets : le .env chiffré (dotenvx) EST commité, les clés JAMAIS
+.env.keys
+.env.local
+.env
+.env.*.local
+*-firebase-adminsdk-*.json
+ca-certificate.crt
+
+# Données réelles : jamais dans ce dépôt
+*.sql.gz
+*-dump.sql
+
+# IDE / OS
+.idea/
+.vscode/*
+!.vscode/extensions.json
+.DS_Store
+Thumbs.db
+
+# Dev local
+.pglite/
+test-results/

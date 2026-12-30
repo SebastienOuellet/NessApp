@@ -1,0 +1,6 @@
+# Fins de ligne LF partout : évite les scripts brisés dans Docker/WSL quand on clone sous Windows
+* text=auto eol=lf
+*.png binary
+*.jpg binary
+*.pdf binary
+*.xlsx binary
