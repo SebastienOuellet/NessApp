@@ -15,6 +15,13 @@
       "when": 1798655688054,
       "tag": "0001_formulaires",
       "breakpoints": true
+    },
+    {
+      "idx": 2,
+      "version": "7",
+      "when": 1798672395930,
+      "tag": "0002_agenda",
+      "breakpoints": true
     }
   ]
 }

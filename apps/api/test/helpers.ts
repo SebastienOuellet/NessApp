@@ -27,7 +27,7 @@ export async function setup() {
   const cipher = new FieldCipher(DEV_ENCRYPTION_KEY);
   await seedDev(db, cipher);
   const sent: Email[] = [];
-  const { app, outbox } = createApp({
+  const { app, outbox, appointmentForms } = createApp({
     db,
     cipher,
     identity: fakeIdentity,
@@ -44,5 +44,5 @@ export async function setup() {
   const clientsOf = async (email: string): Promise<{ id: string; firstName: string }[]> => (await call('get', '/clients', email)).body.clients;
   const userId = async (centerEmail: string, email: string): Promise<string> =>
     (await call('get', '/equipe', centerEmail)).body.find((u: { email: string }) => u.email === email).id;
-  return { db, cipher, http, call, sent, outbox, clientsOf, userId };
+  return { db, cipher, http, call, sent, outbox, appointmentForms, clientsOf, userId };
 }

@@ -2,8 +2,8 @@ import { describe, expect, it } from 'vitest';
 import { can, PERMISSIONS, searchKey } from '../src/index.js';
 
 describe('droits', () => {
-  it("l'employé consulte les clients et ne modifie rien", () => {
-    expect(PERMISSIONS.filter((p) => can('employee', p))).toEqual(['clients:read']);
+  it("l'employé consulte et ajoute ses notes, sans rien modifier d'autre", () => {
+    expect(PERMISSIONS.filter((p) => can('employee', p))).toEqual(['clients:read', 'notes:write', 'agenda:read']);
   });
 
   it("le super admin n'a aucun accès direct aux dossiers", () => {

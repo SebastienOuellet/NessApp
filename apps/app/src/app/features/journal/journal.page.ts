@@ -2,24 +2,40 @@ import { DatePipe } from '@angular/common';
 import { ChangeDetectionStrategy, Component, effect, inject, input } from '@angular/core';
 import { RouterLink } from '@angular/router';
 import { JournalStore } from '../../core/journal.store';
+import type { Localized } from '@nessapp/domain';
 import type { JournalEntry } from '../../core/models';
+import { pick, t } from '../../core/i18n';
 
-const VERBS: Record<string, string> = {
-  read: 'a consulté',
-  create: 'a créé',
-  update: 'a modifié',
-  archive: 'a archivé',
-  'send-form': 'a envoyé un formulaire à',
-  'read-form': 'a consulté un formulaire de',
-  restore: 'a restauré',
-  impersonate: 'a ouvert une session de soutien en tant que',
-  'impersonate-end': 'a terminé la session de soutien en tant que',
+/** Verbe, avec son objet quand il en a un (« a modifié » + « le dossier de »). */
+const VERBS: Record<string, Localized> = {
+  read: { fr: 'a consulté', en: 'viewed' },
+  create: { fr: 'a créé', en: 'created' },
+  update: { fr: 'a modifié', en: 'changed' },
+  archive: { fr: 'a archivé', en: 'archived' },
+  restore: { fr: 'a restauré', en: 'restored' },
 };
-const OBJECTS: Record<string, string> = { client: 'le dossier de', user: 'l’accès de', center: 'le centre' };
+const OBJECTS: Record<string, Localized> = {
+  client: { fr: 'le dossier de', en: 'the file of' },
+  user: { fr: 'l’accès de', en: 'the access of' },
+  center: { fr: 'le centre', en: 'the centre' },
+};
+const SENTENCES: Record<string, Localized> = {
+  'send-form': { fr: 'a envoyé un formulaire à', en: 'sent a form to' },
+  'read-form': { fr: 'a consulté un formulaire de', en: 'viewed a form from' },
+  'add-note': { fr: 'a ajouté une note au dossier de', en: 'added a note to the file of' },
+  book: { fr: 'a donné un rendez-vous à', en: 'booked an appointment for' },
+  reschedule: { fr: 'a déplacé un rendez-vous de', en: 'rescheduled an appointment of' },
+  'cancel-appointment': { fr: 'a annulé un rendez-vous de', en: 'cancelled an appointment of' },
+  'restore-appointment': { fr: 'a rétabli un rendez-vous de', en: 'restored an appointment of' },
+  'no-show': { fr: 'a noté l’absence de', en: 'marked as a no-show:' },
+  impersonate: { fr: 'a ouvert une session de soutien en tant que', en: 'opened a support session as' },
+  'impersonate-end': { fr: 'a terminé la session de soutien en tant que', en: 'ended the support session as' },
+};
 
 export function sentenceOf({ action, entity, label }: JournalEntry): string {
-  const verb = VERBS[action] ?? action;
-  return [verb, /impersonate|-form$/.test(action) ? '' : (OBJECTS[entity] ?? entity), label ?? ''].filter(Boolean).join(' ');
+  const sentence = SENTENCES[action];
+  const [verb, object] = [VERBS[action], OBJECTS[entity]];
+  return [...(sentence ? [pick(sentence)] : [verb ? pick(verb) : action, object ? pick(object) : entity]), label ?? ''].filter(Boolean).join(' ');
 }
 
 @Component({
@@ -27,12 +43,12 @@ export function sentenceOf({ action, entity, label }: JournalEntry): string {
   imports: [DatePipe, RouterLink],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
-    <h1>Journal d’accès</h1>
+    <h1>{{ t('Journal d’accès', 'Access log') }}</h1>
     <p class="mt-1 mb-5 text-muted">
       @if (dossier(); as id) {
-        Un seul dossier. <a [routerLink]="['/clients', id]" class="link">Retour au dossier</a>
+        {{ t('Un seul dossier.', 'One file only.') }} <a [routerLink]="['/clients', id]" class="link">{{ t('Retour au dossier', 'Back to file') }}</a>
       } @else {
-        Qui a consulté ou modifié quoi : les 200 dernières actions.
+        {{ t('Qui a consulté ou modifié quoi : les 200 dernières actions.', 'Who viewed or changed what: the last 200 actions.') }}
       }
     </p>
     @if (store.error(); as error) {
@@ -44,17 +60,18 @@ export function sentenceOf({ action, entity, label }: JournalEntry): string {
             <time class="w-36 text-sm text-muted tabular-nums" [attr.datetime]="entry.at">{{ entry.at | date: 'yyyy-MM-dd HH:mm' }}</time>
             <span class="flex-1"><span class="font-medium">{{ entry.actor }}</span> {{ sentence(entry) }}</span>
             @if (entry.support) {
-              <span class="tag bg-rose-light! text-rose-dark!">Soutien NessApp</span>
+              <span class="tag bg-rose-light! text-rose-dark!">{{ t('Soutien NessApp', 'NessApp support') }}</span>
             }
           </li>
         } @empty {
-          <li class="px-4 py-8 text-center text-muted">{{ store.loading() ? 'Chargement…' : 'Aucune action pour l’instant.' }}</li>
+          <li class="px-4 py-8 text-center text-muted">{{ store.loading() ? t('Chargement…', 'Loading…') : t('Aucune action pour l’instant.', 'No activity yet.') }}</li>
         }
       </ol>
     }
   `,
 })
 export class JournalPage {
+  protected readonly t = t;
   /** `?dossier=<id du client>` */
   readonly dossier = input<string>();
   protected readonly store = inject(JournalStore);

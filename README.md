@@ -1,6 +1,6 @@
 # NessApp
 
-Gestion de salons d'esthétique : dossiers clients, formulaires de santé, équipe. Chaque centre voit seulement ses données.
+Gestion de salons d'esthétique : agenda, dossiers clients, formulaires de santé, notes de soin, équipe. Chaque centre voit seulement ses données.
 
 ## Démarrer
 
@@ -16,7 +16,7 @@ pnpm start      # app sur http://localhost:4400
 [docs/secrets.md](docs/secrets.md)). Sans lui, `pnpm api:local` fonctionne avec une clé de développement.
 
 En développement : base PGlite locale (`apps/api/.pglite`), données fictives, connexion en un clic sans mot de passe,
-courriels écrits dans la console.
+courriels écrits dans la console. Pour repartir des données fictives du départ : supprimer `apps/api/.pglite`.
 
 ## Vérifier
 
@@ -30,7 +30,7 @@ pnpm test
 
 | Dossier | Rôle |
 | --- | --- |
-| `packages/domain` | Règles pures, partagées : rôles, formulaires de santé |
+| `packages/domain` | Règles pures, partagées : rôles, formulaires de santé, dates des rendez-vous |
 | `apps/api` | API Express, PostgreSQL (Drizzle), pour le web et le futur mobile |
 | `apps/app` | App web Angular 22 |
 

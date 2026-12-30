@@ -5,6 +5,7 @@ import { AUTH_PORT, type AuthPort } from './auth.port';
 import { AuthService } from './auth.service';
 import { Browser } from './browser';
 import { ClientsStore } from './clients.store';
+import { locale, setLocale, t } from './i18n';
 
 type Reply = { status?: number; body?: unknown };
 
@@ -45,10 +46,10 @@ function setup(reply: (path: string) => Reply | Promise<Reply>, impersonation: s
 
 describe('AuthService', () => {
   it('donne les droits du rôle reçu de l’API', async () => {
-    setup(() => ({ body: { role: 'employee' } }));
+    setup(() => ({ body: { role: 'employee', locale: 'fr' } }));
     const auth = TestBed.inject(AuthService);
     await auth.whenReady;
-    expect([auth.can('clients:read'), auth.can('clients:write'), auth.home()]).toEqual([true, false, '/clients']);
+    expect([auth.can('clients:read'), auth.can('clients:write'), auth.home()]).toEqual([true, false, '/agenda']);
   });
 
   it('accès refusé : pas connecté, avec la raison', async () => {
@@ -59,7 +60,7 @@ describe('AuthService', () => {
   });
 
   it('« en tant que » : recharge l’app à l’entrée et à la sortie', async () => {
-    const { calls, restarts, browser } = setup((path) => ({ body: path === '/api/admin/en-tant-que' ? { id: 's1' } : { role: 'superadmin' } }));
+    const { calls, restarts, browser } = setup((path) => ({ body: path === '/api/admin/en-tant-que' ? { id: 's1' } : { role: 'superadmin', locale: 'fr' } }));
     const auth = TestBed.inject(AuthService);
     await auth.whenReady;
     await auth.impersonate('u1', 'Bogue');
@@ -76,6 +77,19 @@ describe('AuthService', () => {
     await TestBed.inject(AuthService).whenReady;
     expect(calls[0]!.headers['X-Impersonation']).toBe('s1');
     expect([browser.id, restarts]).toEqual([null, ['/admin/centres']]);
+  });
+});
+
+describe('langue', () => {
+  it('suit le profil, est envoyée à l’API, et change sans rechargement', async () => {
+    setLocale('fr');
+    const { calls, restarts } = setup(() => ({ body: { role: 'owner', locale: 'en' } }));
+    const auth = TestBed.inject(AuthService);
+    await auth.whenReady;
+    expect([locale(), t('Oui', 'Yes')]).toEqual(['en', 'Yes']);
+    await auth.changeLocale('fr');
+    expect([t('Oui', 'Yes'), document.documentElement.lang, restarts]).toEqual(['Oui', 'fr-CA', []]);
+    expect(calls.map((c) => [c.path, c.headers['Accept-Language']])).toEqual([['/api/me', 'fr'], ['/api/me/langue', 'fr']]);
   });
 });
 

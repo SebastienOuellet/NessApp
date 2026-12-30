@@ -7,6 +7,7 @@ import type { FieldCipher } from '../crypto/field-cipher.ts';
 import type { Db } from '../db/client.ts';
 import { clients, type ClientRow } from '../db/schema.ts';
 import { NotFoundError } from '../errors.ts';
+import { m } from '../messages.ts';
 
 const optionalText = (max: number) =>
   z
@@ -17,10 +18,10 @@ const optionalText = (max: number) =>
     .transform((v) => v || null);
 
 export const clientInputSchema = z.object({
-  firstName: z.string().trim().min(1, 'Prénom requis').max(100),
-  lastName: z.string().trim().min(1, 'Nom requis').max(100),
+  firstName: z.string().trim().min(1, m('Prénom requis')).max(100),
+  lastName: z.string().trim().min(1, m('Nom requis')).max(100),
   email: z
-    .union([z.literal(''), z.email('Courriel invalide').max(254)])
+    .union([z.literal(''), z.email(m('Courriel invalide')).max(254)])
     .nullish()
     .transform((v) => v?.toLowerCase() || null),
   phone: optionalText(40),

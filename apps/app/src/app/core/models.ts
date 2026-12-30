@@ -1,4 +1,4 @@
-import type { Answers, CenterStatus, FormDefinition, Locale, Localized, RefillReason, Role } from '@nessapp/domain';
+import type { Answers, AppointmentStatus, CenterStatus, FormDefinition, Locale, Localized, RefillReason, Role } from '@nessapp/domain';
 
 export interface Profile {
   readonly id: string;
@@ -6,7 +6,8 @@ export interface Profile {
   readonly firstName: string;
   readonly lastName: string;
   readonly role: Role;
-  readonly center: { readonly id: string; readonly name: string } | null;
+  readonly locale: Locale;
+  readonly center: { readonly id: string; readonly name: string; readonly timeZone: string } | null;
   readonly impersonator: { readonly email: string; readonly expiresAt: string } | null;
 }
 
@@ -73,7 +74,7 @@ export interface JournalEntry {
 /** Un formulaire publié, vu du dossier d'un client. */
 export interface ClientFormStatus {
   readonly templateId: string;
-  readonly name: string;
+  readonly name: Localized;
   readonly reason: RefillReason | null;
   /** Un lien est déjà envoyé, et bon jusqu'à cette date. */
   readonly pendingUntil: string | null;
@@ -117,4 +118,58 @@ export interface TemplateSummary extends TemplateInput {
 export interface TemplateDetail extends TemplateSummary {
   readonly draft: FormDefinition | null;
   readonly versions: readonly { readonly number: number; readonly publishedAt: string; readonly requiresRefill: boolean; readonly definition: FormDefinition }[];
+}
+
+export interface FormName {
+  readonly id: string;
+  readonly name: Localized;
+}
+
+export interface Service {
+  readonly id: string;
+  readonly name: Localized;
+  readonly durationMinutes: number;
+  readonly archived: boolean;
+  readonly templateIds: readonly string[];
+}
+
+export interface ServiceInput {
+  readonly nameFr: string;
+  readonly nameEn: string;
+  readonly durationMinutes: number;
+  readonly templateIds: readonly string[];
+  readonly archived: boolean;
+}
+
+export type Practitioner = Pick<Member, 'id' | 'firstName' | 'lastName'>;
+
+/** Dates et heures : celles du centre. */
+export interface Appointment {
+  readonly id: string;
+  readonly date: string;
+  readonly time: string;
+  readonly endTime: string;
+  readonly durationMinutes: number;
+  readonly past: boolean;
+  readonly status: AppointmentStatus;
+  readonly client: { readonly id: string; readonly name: string; readonly hasHealthAlert: boolean };
+  readonly service: FormName;
+  readonly employee: { readonly id: string; readonly name: string };
+  readonly missingForms: readonly { readonly templateId: string; readonly name: Localized; readonly pending: boolean }[];
+}
+
+export interface AppointmentInput {
+  readonly clientId: string;
+  readonly serviceId: string;
+  readonly employeeId: string;
+  readonly date: string;
+  readonly time: string;
+  readonly durationMinutes: number;
+}
+
+export interface Note {
+  readonly id: string;
+  readonly createdAt: string;
+  readonly author: string;
+  readonly text: string;
 }

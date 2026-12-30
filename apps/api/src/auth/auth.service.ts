@@ -1,7 +1,10 @@
 import { and, eq, gt, isNull } from 'drizzle-orm';
-import type { RequestHandler } from 'express';
+import { LOCALES, type Locale } from '@nessapp/domain';
+import type { Request, RequestHandler } from 'express';
+import { z } from 'zod';
 import type { Db } from '../db/client.ts';
 import { centers, impersonations, users } from '../db/schema.ts';
+import { translate, type Message } from '../messages.ts';
 import type { Actor } from './actor.ts';
 import type { Identity, IdentityProvider } from './identity.ts';
 
@@ -9,12 +12,16 @@ import type { Identity, IdentityProvider } from './identity.ts';
 export const IMPERSONATION_HEADER = 'x-impersonation';
 
 type Refusal = 'unknown-user' | 'unverified-email' | 'center-suspended' | 'impersonation-ended';
-const REFUSALS: Record<Refusal, string> = {
+const REFUSALS: Record<Refusal, Message> = {
   'unknown-user': 'Ce courriel n’a pas accès à NessApp.',
   'unverified-email': 'Confirmez votre courriel avant de vous connecter.',
   'center-suspended': 'L’accès de votre centre est suspendu.',
   'impersonation-ended': 'La session « en tant que » est terminée.',
 };
+
+/** Langue demandée par l'app (`Accept-Language`), avant ou sans connexion. */
+export const localeOf = (req: Request): Locale => (req.acceptsLanguages(...LOCALES) === 'en' ? 'en' : 'fr');
+export const localeSchema = z.object({ locale: z.enum(LOCALES) });
 
 const UUID = /^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i;
 
@@ -33,24 +40,29 @@ export class AuthService {
   readonly authenticate: RequestHandler = async (req, res, next) => {
     const [scheme, token] = (req.headers.authorization ?? '').split(' ');
     if (scheme !== 'Bearer' || !token) {
-      res.status(401).json({ error: 'Connexion requise' });
+      res.status(401).json({ error: translate('Connexion requise', localeOf(req)) });
       return;
     }
     let identity: Identity;
     try {
       identity = await this.identity.verify(token);
     } catch {
-      res.status(401).json({ error: 'Session invalide ou expirée' });
+      res.status(401).json({ error: translate('Session invalide ou expirée', localeOf(req)) });
       return;
     }
     const result = await this.resolve(identity, req.header(IMPERSONATION_HEADER));
     if (typeof result === 'string') {
-      res.status(403).json({ error: REFUSALS[result], code: result });
+      res.status(403).json({ error: translate(REFUSALS[result], localeOf(req)), code: result });
       return;
     }
     res.locals['actor'] = result;
     next();
   };
+
+  /** Sans effet pendant une session « en tant que » : le soutien ne change pas la langue de la personne. */
+  async setLocale(actor: Actor, locale: Locale): Promise<void> {
+    if (!actor.impersonator) await this.db.update(users).set({ locale }).where(eq(users.id, actor.id));
+  }
 
   private async resolve(identity: Identity, impersonationId: string | undefined): Promise<Actor | Refusal> {
     const email = identity.email.toLowerCase();
@@ -90,9 +102,9 @@ export class AuthService {
       .leftJoin(centers, eq(centers.id, users.centerId))
       .where(and(where, isNull(users.disabledAt)));
     if (!row) return null;
-    const { id, email, firstName, lastName, role } = row.user;
-    const center = row.center ? { id: row.center.id, name: row.center.name } : null;
-    return { actor: { id, email, firstName, lastName, role, center }, status: row.center?.status ?? 'active' };
+    const { id, email, firstName, lastName, role, locale } = row.user;
+    const center = row.center ? { id: row.center.id, name: row.center.name, timeZone: row.center.timeZone } : null;
+    return { actor: { id, email, firstName, lastName, role, locale, center }, status: row.center?.status ?? 'active' };
   }
 
   /** `SUPER_ADMIN_EMAILS` : le compte est créé à la première connexion. Un compte existant garde son rôle. */

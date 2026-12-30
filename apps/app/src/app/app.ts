@@ -5,13 +5,16 @@ import { NavigationEnd, Router, RouterLink, RouterLinkActive, RouterOutlet } fro
 import type { Permission } from '@nessapp/domain';
 import { filter, map } from 'rxjs';
 import { AuthService } from './core/auth.service';
+import { locale, t } from './core/i18n';
 
-const NAV: readonly { readonly path: string; readonly label: string; readonly permission: Permission }[] = [
-  { path: '/clients', label: 'Clients', permission: 'clients:read' },
-  { path: '/equipe', label: 'Équipe', permission: 'team:manage' },
-  { path: '/journal', label: 'Journal', permission: 'journal:read' },
-  { path: '/admin/centres', label: 'Centres', permission: 'centers:manage' },
-  { path: '/admin/formulaires', label: 'Formulaires', permission: 'centers:manage' },
+const NAV: readonly { readonly path: string; readonly fr: string; readonly en: string; readonly permission: Permission }[] = [
+  { path: '/agenda', fr: 'Agenda', en: 'Schedule', permission: 'agenda:read' },
+  { path: '/clients', fr: 'Clients', en: 'Clients', permission: 'clients:read' },
+  { path: '/services', fr: 'Soins', en: 'Services', permission: 'agenda:write' },
+  { path: '/equipe', fr: 'Équipe', en: 'Team', permission: 'team:manage' },
+  { path: '/journal', fr: 'Journal', en: 'Access log', permission: 'journal:read' },
+  { path: '/admin/centres', fr: 'Centres', en: 'Centres', permission: 'centers:manage' },
+  { path: '/admin/formulaires', fr: 'Formulaires', en: 'Forms', permission: 'centers:manage' },
 ];
 
 @Component({
@@ -24,10 +27,10 @@ const NAV: readonly { readonly path: string; readonly label: string; readonly pe
         @if (me.impersonator; as admin) {
           <div class="flex flex-wrap items-center justify-center gap-x-4 gap-y-1 bg-rose-dark px-4 py-2 text-sm text-white" role="status">
             <span>
-              Vous agissez en tant que <strong>{{ name() }}</strong> ({{ me.center?.name }}), jusqu’à {{ admin.expiresAt | date: 'HH:mm' }}.
+              {{ t('Vous agissez en tant que', 'You are acting as') }} <strong>{{ name() }}</strong> ({{ me.center?.name }}), {{ t('jusqu’à', 'until') }} {{ admin.expiresAt | date: 'HH:mm' }}.
             </span>
             <button type="button" class="min-h-9 rounded-lg border border-white/60 px-3 font-medium hover:bg-white/15" (click)="auth.stopImpersonating()">
-              Revenir à mon compte
+              {{ t('Revenir à mon compte', 'Back to my account') }}
             </button>
           </div>
         }
@@ -37,14 +40,14 @@ const NAV: readonly { readonly path: string; readonly label: string; readonly pe
               <img src="logo.png" alt="" width="99" height="175" class="h-9 w-auto" />
               NessApp
             </a>
-            <nav class="order-last -mx-2 flex w-full gap-1 overflow-x-auto sm:order-none sm:mx-0 sm:w-auto sm:flex-1" aria-label="Menu principal">
+            <nav class="order-last -mx-2 flex w-full gap-1 overflow-x-auto sm:order-none sm:mx-0 sm:w-auto sm:flex-1" [attr.aria-label]="t('Menu principal', 'Main menu')">
               @for (item of nav(); track item.path) {
                 <a
                   [routerLink]="item.path"
                   routerLinkActive="bg-surface-2 text-fg!"
                   ariaCurrentWhenActive="page"
                   class="flex min-h-11 items-center rounded-lg px-3 font-medium text-muted hover:text-fg"
-                  >{{ item.label }}</a
+                  >{{ t(item.fr, item.en) }}</a
                 >
               }
             </nav>
@@ -53,7 +56,10 @@ const NAV: readonly { readonly path: string; readonly label: string; readonly pe
                 <span class="block font-medium">{{ name() }}</span>
                 <span class="text-muted">{{ me.center?.name ?? 'Super admin' }}</span>
               </span>
-              <button type="button" class="btn" (click)="auth.signOut()">Quitter</button>
+              @if (me.role !== 'superadmin') {
+                <button type="button" class="btn" [attr.lang]="t('en', 'fr')" (click)="auth.changeLocale(locale() === 'fr' ? 'en' : 'fr')">{{ t('English', 'Français') }}</button>
+              }
+              <button type="button" class="btn" (click)="auth.signOut()">{{ t('Quitter', 'Sign out') }}</button>
             </div>
           </div>
         </header>
@@ -63,6 +69,8 @@ const NAV: readonly { readonly path: string; readonly label: string; readonly pe
   `,
 })
 export class App {
+  protected readonly t = t;
+  protected readonly locale = locale;
   protected readonly auth = inject(AuthService);
   /** Pas de menu sur la page du client : au salon, il remplit son formulaire sur la tablette de l'employé. */
   protected readonly staffPage = toSignal(

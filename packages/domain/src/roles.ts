@@ -3,7 +3,7 @@
  * - `superadmin` : l'équipe NessApp. Gère les centres, n'appartient à aucun ; pour voir un dossier, il doit ouvrir
  *   une session « en tant que » un utilisateur (tracée dans le journal).
  * - `owner` : responsable d'un centre. Gère tout ce qui appartient à SON centre.
- * - `employee` : fait les soins. Consulte les clients de son centre, ne modifie rien.
+ * - `employee` : fait les soins. Consulte l'agenda et les clients de son centre, ajoute ses notes de soin ; ne modifie rien d'autre.
  */
 export const ROLES = ['superadmin', 'owner', 'employee'] as const;
 export type Role = (typeof ROLES)[number];
@@ -15,13 +15,13 @@ export type Locale = (typeof LOCALES)[number];
 export const CENTER_STATUSES = ['active', 'suspended'] as const;
 export type CenterStatus = (typeof CENTER_STATUSES)[number];
 
-export const PERMISSIONS = ['clients:read', 'clients:write', 'team:manage', 'journal:read', 'centers:manage'] as const;
+export const PERMISSIONS = ['clients:read', 'clients:write', 'notes:write', 'agenda:read', 'agenda:write', 'team:manage', 'journal:read', 'centers:manage'] as const;
 export type Permission = (typeof PERMISSIONS)[number];
 
 const GRANTED: Readonly<Record<Role, readonly Permission[]>> = {
   superadmin: ['centers:manage'],
-  owner: ['clients:read', 'clients:write', 'team:manage', 'journal:read'],
-  employee: ['clients:read'],
+  owner: ['clients:read', 'clients:write', 'notes:write', 'agenda:read', 'agenda:write', 'team:manage', 'journal:read'],
+  employee: ['clients:read', 'notes:write', 'agenda:read'],
 };
 
 /** Seule source des droits : l'API l'applique, l'app s'en sert pour cacher ce qui ne servirait à rien. */

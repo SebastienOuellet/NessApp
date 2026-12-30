@@ -3,6 +3,7 @@ import { ChangeDetectionStrategy, Component, computed, effect, inject, input, si
 import { RouterLink } from '@angular/router';
 import { visibleFieldIds, type AnswerValue, type FormField, type Locale } from '@nessapp/domain';
 import { FormsStore } from '../../core/forms.store';
+import { locale as staffLocale, t } from '../../core/i18n';
 
 /** Un formulaire signé, avec les questions de sa version. Lecture seule. */
 @Component({
@@ -14,13 +15,13 @@ import { FormsStore } from '../../core/forms.store';
       <p class="alert" role="alert">{{ error }}</p>
     }
     @if (store.response(); as form) {
-      <a [routerLink]="['/clients', form.clientId]" class="link">Retour au dossier de {{ form.clientName }}</a>
+      <a [routerLink]="['/clients', form.clientId]" class="link">{{ t('Retour au dossier de', 'Back to the file of') }} {{ form.clientName }}</a>
       <div class="mt-3 flex flex-wrap items-center gap-3">
         <h1 class="mr-auto">{{ form.name[locale()] }}</h1>
-        <button type="button" class="btn" (click)="chosenLocale.set(locale() === 'fr' ? 'en' : 'fr')">{{ locale() === 'fr' ? 'Voir en anglais' : 'Voir en français' }}</button>
+        <button type="button" class="btn" (click)="chosenLocale.set(locale() === 'fr' ? 'en' : 'fr')">{{ locale() === 'fr' ? t('Voir en anglais', 'View in English') : t('Voir en français', 'View in French') }}</button>
       </div>
       <p class="mt-1 mb-5 text-muted">
-        Version {{ form.version }}, signée le {{ form.signedAt | date: 'yyyy-MM-dd HH:mm' }}. Le client l’a lue en {{ form.locale === 'en' ? 'anglais' : 'français' }}.
+        Version {{ form.version }}, {{ t('signée le', 'signed on') }} {{ form.signedAt | date: 'yyyy-MM-dd HH:mm' }}. {{ form.locale === 'en' ? t('Le client l’a lue en anglais.', 'The client read it in English.') : t('Le client l’a lue en français.', 'The client read it in French.') }}
       </p>
       <div class="space-y-5" [attr.lang]="locale()">
         @for (section of sections(); track section.id) {
@@ -31,7 +32,7 @@ import { FormsStore } from '../../core/forms.store';
                 <div>
                   <dt class="whitespace-pre-line text-sm text-muted">{{ row.field.label[locale()] }}</dt>
                   @if (row.field.type !== 'info') {
-                    <dd class="font-medium whitespace-pre-line" [class.text-rose-dark]="row.text === null">{{ row.text ?? 'Sans réponse' }}</dd>
+                    <dd class="font-medium whitespace-pre-line" [class.text-rose-dark]="row.text === null">{{ row.text ?? t('Sans réponse', 'No answer') }}</dd>
                   }
                 </div>
               }
@@ -40,19 +41,20 @@ import { FormsStore } from '../../core/forms.store';
         }
         <section class="panel">
           <h2 class="mb-3">Signature</h2>
-          <img [src]="form.signature" alt="Signature du client" class="w-full max-w-md rounded-lg border border-line bg-white" />
+          <img [src]="form.signature" [alt]="t('Signature du client', 'Client signature')" class="w-full max-w-md rounded-lg border border-line bg-white" />
         </section>
       </div>
     } @else if (store.busy()) {
-      <p class="text-muted">Chargement…</p>
+      <p class="text-muted">{{ t('Chargement…', 'Loading…') }}</p>
     }
   `,
 })
 export class ResponsePage {
+  protected readonly t = t;
   readonly id = input.required<string>();
   protected readonly store = inject(FormsStore);
   protected readonly chosenLocale = signal<Locale | null>(null);
-  protected readonly locale = computed<Locale>(() => this.chosenLocale() ?? 'fr');
+  protected readonly locale = computed<Locale>(() => this.chosenLocale() ?? staffLocale());
   protected readonly sections = computed(() => {
     const form = this.store.response();
     if (!form) return [];

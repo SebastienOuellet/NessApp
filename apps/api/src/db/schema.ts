@@ -1,6 +1,6 @@
 import { sql } from 'drizzle-orm';
-import { boolean, check, foreignKey, index, integer, jsonb, pgTable, smallint, text, timestamp, unique, uniqueIndex, uuid } from 'drizzle-orm/pg-core';
-import { CENTER_STATUSES, LOCALES, ROLES, type FormDefinition } from '@nessapp/domain';
+import { boolean, check, foreignKey, index, integer, jsonb, pgTable, primaryKey, smallint, text, timestamp, unique, uniqueIndex, uuid } from 'drizzle-orm/pg-core';
+import { APPOINTMENT_STATUSES, CENTER_STATUSES, LOCALES, ROLES, type FormDefinition } from '@nessapp/domain';
 
 /**
  * Règle d'or : toute table qui contient les données d'un centre a une colonne `center_id` NOT NULL, et les services
@@ -17,6 +17,8 @@ export const centers = pgTable('centers', {
   phone: text('phone'),
   address: text('address'),
   locale: text('locale', { enum: LOCALES }).notNull().default('fr'),
+  /** Les rendez-vous s'affichent à l'heure du centre. */
+  timeZone: text('time_zone').notNull().default('America/Toronto'),
   status: text('status', { enum: CENTER_STATUSES }).notNull().default('active'),
   createdAt: createdAt(),
 });
@@ -31,11 +33,14 @@ export const users = pgTable(
     centerId: uuid('center_id').references(() => centers.id),
     firstName: text('first_name').notNull().default(''),
     lastName: text('last_name').notNull().default(''),
+    /** Langue de l'interface. */
+    locale: text('locale', { enum: LOCALES }).notNull().default('fr'),
     disabledAt: at('disabled_at'),
     createdAt: createdAt(),
   },
   (t) => [
     index('users_center_idx').on(t.centerId),
+    unique('users_id_center_uq').on(t.id, t.centerId),
     // Un super admin n'a pas de centre ; tous les autres en ont exactement un.
     check('users_center_ck', sql`(${t.role} = 'superadmin') = (${t.centerId} is null)`),
   ],
@@ -154,6 +159,80 @@ export const formResponses = pgTable(
   (t) => [
     foreignKey({ columns: [t.clientId, t.centerId], foreignColumns: [clients.id, clients.centerId] }),
     index('form_responses_client_idx').on(t.clientId, t.templateId, t.signedAt),
+  ],
+);
+
+/** Soin offert par un centre. */
+export const services = pgTable(
+  'services',
+  {
+    id: id(),
+    centerId: uuid('center_id')
+      .notNull()
+      .references(() => centers.id),
+    nameFr: text('name_fr').notNull(),
+    nameEn: text('name_en').notNull(),
+    durationMinutes: smallint('duration_minutes').notNull(),
+    archivedAt: at('archived_at'),
+    createdAt: createdAt(),
+  },
+  (t) => [index('services_center_idx').on(t.centerId), unique('services_id_center_uq').on(t.id, t.centerId)],
+);
+
+/** Formulaires de santé exigés avant un soin. */
+export const serviceForms = pgTable(
+  'service_forms',
+  {
+    serviceId: uuid('service_id')
+      .notNull()
+      .references(() => services.id),
+    templateId: uuid('template_id')
+      .notNull()
+      .references(() => formTemplates.id),
+  },
+  (t) => [primaryKey({ columns: [t.serviceId, t.templateId] })],
+);
+
+/** Client, soin et praticien sont du même centre : la base elle-même le vérifie. */
+export const appointments = pgTable(
+  'appointments',
+  {
+    id: id(),
+    centerId: uuid('center_id').notNull(),
+    clientId: uuid('client_id').notNull(),
+    serviceId: uuid('service_id').notNull(),
+    employeeId: uuid('employee_id').notNull(),
+    startsAt: at('starts_at').notNull(),
+    endsAt: at('ends_at').notNull(),
+    status: text('status', { enum: APPOINTMENT_STATUSES }).notNull().default('booked'),
+    createdAt: createdAt(),
+  },
+  (t) => [
+    foreignKey({ columns: [t.clientId, t.centerId], foreignColumns: [clients.id, clients.centerId] }),
+    foreignKey({ columns: [t.serviceId, t.centerId], foreignColumns: [services.id, services.centerId] }),
+    foreignKey({ columns: [t.employeeId, t.centerId], foreignColumns: [users.id, users.centerId] }),
+    check('appointments_order_ck', sql`${t.endsAt} > ${t.startsAt}`),
+    index('appointments_center_start_idx').on(t.centerId, t.startsAt),
+    index('appointments_client_idx').on(t.clientId, t.startsAt),
+    index('appointments_employee_idx').on(t.employeeId, t.startsAt),
+  ],
+);
+
+/** Note de soin, chiffrée. Jamais modifiée ni supprimée : une correction est une nouvelle note. */
+export const treatmentNotes = pgTable(
+  'treatment_notes',
+  {
+    id: id(),
+    centerId: uuid('center_id').notNull(),
+    clientId: uuid('client_id').notNull(),
+    authorId: uuid('author_id').notNull(),
+    contentEncrypted: text('content_encrypted').notNull(),
+    createdAt: createdAt(),
+  },
+  (t) => [
+    foreignKey({ columns: [t.clientId, t.centerId], foreignColumns: [clients.id, clients.centerId] }),
+    foreignKey({ columns: [t.authorId, t.centerId], foreignColumns: [users.id, users.centerId] }),
+    index('treatment_notes_client_idx').on(t.clientId, t.createdAt),
   ],
 );
 

@@ -1,9 +1,10 @@
 import { computed, inject, Injectable, signal } from '@angular/core';
-import { can, type Permission } from '@nessapp/domain';
+import { can, toLocalTime, type Locale, type Permission } from '@nessapp/domain';
 import { Api, messageOf } from './api';
 import { AUTH_PORT } from './auth.port';
 import { Browser } from './browser';
 import type { Profile } from './models';
+import { locale, setLocale, t } from './i18n';
 
 export interface DevAccount {
   readonly email: string;
@@ -21,7 +22,9 @@ export class AuthService {
   readonly kind = this.port.kind;
   readonly profile = signal<Profile | null>(null);
   readonly signedIn = computed(() => this.profile() !== null);
-  readonly home = computed(() => (this.profile()?.role === 'superadmin' ? '/admin/centres' : '/clients'));
+  readonly home = computed(() => (this.profile()?.role === 'superadmin' ? '/admin/centres' : '/agenda'));
+  /** Date du jour au centre. */
+  readonly today = () => toLocalTime(new Date(), this.profile()?.center?.timeZone ?? 'America/Toronto').date;
   /** Pourquoi l'accès est refusé, malgré un mot de passe valide (centre suspendu, courriel inconnu…). */
   readonly error = signal<string | null>(null);
 
@@ -52,7 +55,7 @@ export class AuthService {
 
   /** Même réponse que le compte existe ou non. */
   async sendPasswordReset(email: string): Promise<void> {
-    await this.port.sendPasswordReset(email.trim().toLowerCase()).catch(() => undefined);
+    await this.port.sendPasswordReset(email.trim().toLowerCase(), locale()).catch(() => undefined);
   }
 
   async signOut(): Promise<void> {
@@ -75,6 +78,14 @@ export class AuthService {
     this.browser.restart('/admin/centres');
   }
 
+  /** Pour le reste de l'équipe, rien ne change : chacun a sa langue. */
+  async changeLocale(value: Locale): Promise<void> {
+    const profile = this.profile();
+    setLocale(value, !profile?.impersonator);
+    // Au pire, l'ancienne langue revient à la prochaine connexion.
+    if (profile) await this.api.put('/me/langue', { locale: value }).catch(() => undefined);
+  }
+
   devAccounts(): Promise<readonly DevAccount[]> {
     return this.api.get<readonly DevAccount[]>('/dev/comptes').catch(() => []);
   }
@@ -85,7 +96,9 @@ export class AuthService {
       return;
     }
     try {
-      this.profile.set(await this.api.get<Profile>('/me'));
+      const profile = await this.api.get<Profile>('/me');
+      setLocale(profile.locale, !profile.impersonator);
+      this.profile.set(profile);
     } catch (e) {
       this.profile.set(null);
       this.error.set(messageOf(e));
@@ -95,9 +108,9 @@ export class AuthService {
 
 function signInError(e: unknown): string {
   const code = (e as { code?: string } | null)?.code ?? '';
-  if (code === 'auth/network-request-failed') return 'Réseau indisponible. Réessayez.';
-  if (code === 'auth/too-many-requests') return 'Trop d’essais. Attendez quelques minutes ou réinitialisez votre mot de passe.';
-  if (/invalid-credential|wrong-password|user-not-found|invalid-email|user-disabled/.test(code)) return 'Courriel ou mot de passe invalide.';
+  if (code === 'auth/network-request-failed') return t('Réseau indisponible. Réessayez.', 'Network unavailable. Try again.');
+  if (code === 'auth/too-many-requests') return t('Trop d’essais. Attendez quelques minutes ou réinitialisez votre mot de passe.', 'Too many attempts. Wait a few minutes or reset your password.');
+  if (/invalid-credential|wrong-password|user-not-found|invalid-email|user-disabled/.test(code)) return t('Courriel ou mot de passe invalide.', 'Invalid email or password.');
   console.error('Connexion', e);
-  return 'La connexion a échoué. Réessayez.';
+  return t('La connexion a échoué. Réessayez.', 'Sign-in failed. Try again.');
 }

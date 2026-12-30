@@ -1,4 +1,4 @@
-import { and, asc, eq } from 'drizzle-orm';
+import { and, asc, eq, isNull } from 'drizzle-orm';
 import type { Locale, Role } from '@nessapp/domain';
 import { z } from 'zod';
 import { AuditService } from '../audit/audit.service.ts';
@@ -7,13 +7,14 @@ import type { IdentityProvider } from '../auth/identity.ts';
 import type { Db } from '../db/client.ts';
 import { centers, users, type UserRow } from '../db/schema.ts';
 import { BusinessRuleError, NotFoundError } from '../errors.ts';
+import { m } from '../messages.ts';
 import { OutboxService } from '../mail/outbox.service.ts';
 import { invitationEmail } from '../mail/templates.ts';
 
 export const personSchema = z.object({
-  firstName: z.string().trim().min(1, 'Prénom requis').max(100),
-  lastName: z.string().trim().min(1, 'Nom requis').max(100),
-  email: z.email('Courriel invalide').max(254).toLowerCase(),
+  firstName: z.string().trim().min(1, m('Prénom requis')).max(100),
+  lastName: z.string().trim().min(1, m('Nom requis')).max(100),
+  email: z.email(m('Courriel invalide')).max(254).toLowerCase(),
 });
 export type Person = z.output<typeof personSchema>;
 
@@ -45,6 +46,15 @@ export class TeamService {
     return rows.map(presentMember);
   }
 
+  /** Qui peut faire un soin : toute personne active du centre. Sans courriel ni rôle, l'employé le voit aussi. */
+  async practitioners(actor: CenterActor) {
+    return this.db
+      .select({ id: users.id, firstName: users.firstName, lastName: users.lastName })
+      .from(users)
+      .where(and(eq(users.centerId, actor.center.id), isNull(users.disabledAt)))
+      .orderBy(asc(users.firstName), asc(users.lastName));
+  }
+
   async addEmployee(actor: CenterActor, person: Person) {
     await this.identity.ensureAccount(person.email);
     return this.db.transaction(async (tx) => {
@@ -57,7 +67,7 @@ export class TeamService {
   async invite(tx: Db, actor: Actor, center: { id: string; name: string; locale: Locale }, person: Person, role: Exclude<Role, 'superadmin'>) {
     const [row] = await tx
       .insert(users)
-      .values({ ...person, role, centerId: center.id })
+      .values({ ...person, role, locale: center.locale, centerId: center.id })
       .onConflictDoNothing({ target: users.email })
       .returning();
     if (!row) throw new BusinessRuleError('Ce courriel est déjà utilisé dans NessApp');

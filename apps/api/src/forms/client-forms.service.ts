@@ -6,13 +6,14 @@ import { AuditService } from '../audit/audit.service.ts';
 import type { CenterActor } from '../auth/actor.ts';
 import type { FieldCipher } from '../crypto/field-cipher.ts';
 import type { Db } from '../db/client.ts';
-import { centers, clients, formRequests, formResponses, formTemplates, formVersions } from '../db/schema.ts';
+import { centers, clients, formRequests, formResponses, formTemplates, formVersions, type ClientRow } from '../db/schema.ts';
 import { BusinessRuleError, NotFoundError } from '../errors.ts';
+import { m } from '../messages.ts';
 import { OutboxService } from '../mail/outbox.service.ts';
-import { formRequestEmail } from '../mail/templates.ts';
+import { formRequestsEmail } from '../mail/templates.ts';
 import { publishedVersions } from './form-templates.service.ts';
 
-const LINK_DAYS = 14;
+export const LINK_DAYS = 14;
 
 export const tokenSchema = z.object({ token: z.string().min(20).max(100) });
 export const answerInputSchema = tokenSchema.extend({
@@ -20,7 +21,7 @@ export const answerInputSchema = tokenSchema.extend({
   locale: z.enum(LOCALES),
   answers: z.record(z.string(), z.unknown()),
   /** Dessin de la signature. PNG seulement : un SVG pourrait contenir du code. */
-  signature: z.string().max(300_000).regex(/^data:image\/png;base64,[A-Za-z0-9+/]+=*$/, 'Signature requise'),
+  signature: z.string().max(300_000).regex(/^data:image\/png;base64,[A-Za-z0-9+/]+=*$/, m('Signature requise')),
 });
 
 interface Content {
@@ -30,6 +31,21 @@ interface Content {
 
 const hashOf = (token: string) => createHash('sha256').update(token).digest('hex');
 const cipherContext = (responseId: string) => `form_responses.content:${responseId}`;
+
+/** Crée le lien d'un client pour un formulaire ; un lien précédent encore bon ne vaut plus rien. */
+export async function issueLink(tx: Db, client: Pick<ClientRow, 'id' | 'centerId'>, templateId: string, appUrl: string, now: Date) {
+  const token = randomBytes(32).toString('base64url');
+  await tx
+    .update(formRequests)
+    .set({ expiresAt: now })
+    .where(and(eq(formRequests.clientId, client.id), eq(formRequests.templateId, templateId), isNull(formRequests.completedAt), gt(formRequests.expiresAt, now)));
+  const [request] = await tx
+    .insert(formRequests)
+    .values({ centerId: client.centerId, clientId: client.id, templateId, tokenHash: hashOf(token), expiresAt: new Date(now.getTime() + LINK_DAYS * 86_400_000) })
+    .returning({ id: formRequests.id });
+  // Après le « # » : le navigateur ne l'envoie à aucun serveur, il n'apparaît donc dans aucun journal.
+  return { id: request!.id, url: `${appUrl}/formulaire#${token}` };
+}
 
 /** Formulaires d'un client : ce qui manque, les liens envoyés, les réponses signées. */
 export class ClientFormsService {
@@ -68,7 +84,7 @@ export class ClientFormsService {
         const signed = responses.filter((r) => r.templateId === template.id);
         return {
           templateId: template.id,
-          name: template.nameFr,
+          name: { fr: template.nameFr, en: template.nameEn },
           reason: refillReason(signed[0] ?? null, { minVersion: versions.minVersion, validityMonths: template.validityMonths }, now),
           pendingUntil: requests.find((r) => r.templateId === template.id)?.expiresAt ?? null,
           responses: signed.map(({ id, signedAt, version }) => ({ id, signedAt, version })),
@@ -85,25 +101,15 @@ export class ClientFormsService {
   async request(actor: CenterActor, clientId: string, templateId: string) {
     const client = await this.requireClient(actor, clientId);
     if (!(await publishedVersions(this.db, templateId))) throw new NotFoundError('Formulaire introuvable');
-    const token = randomBytes(32).toString('base64url');
-    // Après le « # » : le navigateur ne l'envoie à aucun serveur, il n'apparaît donc dans aucun journal.
-    const url = `${this.appUrl}/formulaire#${token}`;
-    await this.db.transaction(async (tx) => {
-      const now = new Date();
-      await tx
-        .update(formRequests)
-        .set({ expiresAt: now })
-        .where(and(eq(formRequests.clientId, clientId), eq(formRequests.templateId, templateId), isNull(formRequests.completedAt), gt(formRequests.expiresAt, now)));
-      const [request] = await tx
-        .insert(formRequests)
-        .values({ centerId: actor.center.id, clientId, templateId, tokenHash: hashOf(token), expiresAt: new Date(now.getTime() + LINK_DAYS * 86_400_000) })
-        .returning({ id: formRequests.id });
+    const url = await this.db.transaction(async (tx) => {
+      const request = await issueLink(tx, client, templateId, this.appUrl, new Date());
       await AuditService.record(tx, actor, 'send-form', 'client', clientId, actor.center.id);
       if (client.email)
-        await OutboxService.enqueue(tx, `form-request:${request!.id}`, {
+        await OutboxService.enqueue(tx, `form-request:${request.id}`, {
           to: client.email,
-          ...formRequestEmail(client.locale, client.firstName, actor.center.name, url, LINK_DAYS),
+          ...formRequestsEmail(client.locale, client.firstName, actor.center.name, [request.url], LINK_DAYS),
         });
+      return request.url;
     });
     return { url, emailedTo: client.email };
   }

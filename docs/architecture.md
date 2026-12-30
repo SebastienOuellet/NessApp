@@ -3,7 +3,8 @@
 ## Accès
 
 - `centerId` vient toujours de l'utilisateur connecté, jamais de la requête. La ressource d'un autre centre répond 404.
-- Employé : consultation seulement. Responsable : clients, équipe, journal. Super admin : centres et formulaires.
+- Employé : consulte l'agenda et les dossiers, ajoute ses notes de soin, ne modifie rien d'autre. Responsable : agenda,
+  soins, clients, équipe, journal. Super admin : centres et formulaires.
 - « En tant que » : le super admin ouvre une session de 60 minutes, avec une raison, sans mot de passe. Chaque action est
   marquée « Soutien NessApp » dans le journal du centre.
 - Le journal est écrit dans la même transaction que l'action, avec des identifiants seulement.
@@ -21,7 +22,23 @@
 - Le client répond par un lien personnel, sans compte (14 jours, un seul usage). Seule l'empreinte du jeton est gardée ; le
   courriel est vidé de la base après l'envoi.
 
+## Rendez-vous
+
+- La base vérifie que client, soin et personne sont du même centre. Une personne n'a jamais deux rendez-vous en même temps.
+- Les heures sont enregistrées en UTC et affichées dans le fuseau du centre (`centers.time_zone`).
+- Un soin peut exiger des formulaires. `AppointmentFormsService.sendDue` passe toutes les 5 minutes, et à chaque
+  réservation : une semaine avant le rendez-vous, il envoie en un seul courriel ce que le client doit remplir. Il ne renvoie
+  rien si le client a déjà un lien valide. Si un formulaire change après avoir été signé, le nouveau repart tout seul.
+- Formulaire « à chaque rendez-vous » : il doit être signé après la visite précédente et dans les 14 jours avant le soin.
+- Client sans courriel : rien ne part, l'agenda montre « À remplir » et le responsable l'ouvre au salon depuis le dossier.
+
+## Langues
+
+- Le personnel choisit sa langue (`users.locale`) ; un nouvel employé reçoit celle de son centre. Pendant une session « en
+  tant que », le choix ne vaut que pour l'onglet.
+- Dans l'app, les deux textes sont côte à côte dans le code. L'API traduit ses messages selon `Accept-Language`.
+
 ## Pas encore fait
 
-Services, rendez-vous, notes de soin, photos, rappels, abonnements Stripe, app Flutter. L'envoi automatique du formulaire
-viendra avec les rendez-vous : pour l'instant, le dossier indique qu'il est à refaire et le responsable clique « Envoyer ».
+Rappels de rendez-vous, photos, abonnements Stripe, app Flutter, transfert des données de l'ancienne app (pas pour
+l'instant).

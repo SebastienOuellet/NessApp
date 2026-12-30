@@ -1,4 +1,5 @@
 import { InjectionToken } from '@angular/core';
+import type { Locale } from '@nessapp/domain';
 import type { FirebaseOptions } from 'firebase/app';
 import { environment } from '../../environments/environment';
 
@@ -9,7 +10,7 @@ export interface AuthPort {
   /** Appelé tout de suite avec l'état courant, puis à chaque changement. */
   onChange(callback: (signedIn: boolean) => void): void;
   signIn(email: string, password: string): Promise<void>;
-  sendPasswordReset(email: string): Promise<void>;
+  sendPasswordReset(email: string, locale: Locale): Promise<void>;
   signOut(): Promise<void>;
   token(): Promise<string | null>;
 }
@@ -24,7 +25,6 @@ function firebasePort(options: FirebaseOptions): AuthPort {
   const sdk = (async () => {
     const [{ initializeApp }, fb] = await Promise.all([import('firebase/app'), import('firebase/auth')]);
     const auth = fb.getAuth(initializeApp(options));
-    auth.languageCode = 'fr';
     return { auth, fb };
   })();
   return {
@@ -34,8 +34,9 @@ function firebasePort(options: FirebaseOptions): AuthPort {
       const { auth, fb } = await sdk;
       await fb.signInWithEmailAndPassword(auth, email, password);
     },
-    sendPasswordReset: async (email) => {
+    sendPasswordReset: async (email, locale) => {
       const { auth, fb } = await sdk;
+      auth.languageCode = locale;
       await fb.sendPasswordResetEmail(auth, email);
     },
     signOut: async () => {

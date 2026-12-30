@@ -1,4 +1,4 @@
-import { can, type Permission, type Role } from '@nessapp/domain';
+import { can, type Locale, type Permission, type Role } from '@nessapp/domain';
 import type { RequestHandler, Response } from 'express';
 import { ForbiddenError } from '../errors.ts';
 
@@ -9,7 +9,9 @@ export interface Actor {
   readonly firstName: string;
   readonly lastName: string;
   readonly role: Role;
-  readonly center: { readonly id: string; readonly name: string } | null;
+  /** Langue de l'interface. */
+  readonly locale: Locale;
+  readonly center: { readonly id: string; readonly name: string; readonly timeZone: string } | null;
   /** Super admin derrière une session « en tant que ». */
   readonly impersonator: { readonly id: string; readonly email: string; readonly expiresAt: Date } | null;
 }

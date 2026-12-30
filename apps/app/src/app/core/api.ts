@@ -1,6 +1,7 @@
 import { inject, Injectable, InjectionToken } from '@angular/core';
 import { AUTH_PORT } from './auth.port';
 import { Browser } from './browser';
+import { locale, t } from './i18n';
 
 /** `fetch` remplaçable dans les tests. */
 export const FETCH = new InjectionToken<typeof fetch>('Fetch', {
@@ -18,7 +19,7 @@ export class ApiError extends Error {
   }
 }
 
-export const messageOf = (e: unknown): string => (e instanceof ApiError ? e.message : 'Erreur inattendue. Réessayez.');
+export const messageOf = (e: unknown): string => (e instanceof ApiError ? e.message : t('Erreur inattendue. Réessayez.', 'Unexpected error. Try again.'));
 
 /** Appels à l'API : jeton et session « en tant que » joints, erreurs normalisées. Seuls les stores s'en servent. */
 @Injectable({ providedIn: 'root' })
@@ -51,6 +52,7 @@ export class Api {
       res = await this.http(`/api${path}`, {
         method,
         headers: {
+          'Accept-Language': locale(),
           ...(token ? { Authorization: `Bearer ${token}` } : {}),
           ...(impersonation ? { 'X-Impersonation': impersonation } : {}),
           ...(body !== undefined ? { 'Content-Type': 'application/json' } : {}),
@@ -58,7 +60,7 @@ export class Api {
         ...(body !== undefined ? { body: JSON.stringify(body) } : {}),
       });
     } catch {
-      throw new ApiError(0, 'Le serveur ne répond pas. Vérifiez votre connexion.');
+      throw new ApiError(0, t('Le serveur ne répond pas. Vérifiez votre connexion.', 'The server is not responding. Check your connection.'));
     }
     if (res.ok) return res.status === 204 ? (undefined as T) : ((await res.json()) as T);
     const payload = (await res.json().catch(() => null)) as { error?: string; code?: string } | null;
@@ -66,6 +68,6 @@ export class Api {
       this.browser.setImpersonation(null);
       this.browser.restart('/admin/centres');
     }
-    throw new ApiError(res.status, payload?.error ?? `Erreur ${res.status}`, payload?.code ?? null);
+    throw new ApiError(res.status, payload?.error ?? `${t('Erreur', 'Error')} ${res.status}`, payload?.code ?? null);
   }
 }

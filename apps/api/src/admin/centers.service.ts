@@ -7,17 +7,18 @@ import type { IdentityProvider } from '../auth/identity.ts';
 import type { Db } from '../db/client.ts';
 import { centers, clients, impersonations, users } from '../db/schema.ts';
 import { NotFoundError } from '../errors.ts';
+import { m } from '../messages.ts';
 import { personSchema, type TeamService } from '../team/team.service.ts';
 
 export const centerInputSchema = z.object({
-  name: z.string().trim().min(1, 'Nom du centre requis').max(200),
+  name: z.string().trim().min(1, m('Nom du centre requis')).max(200),
   locale: z.enum(LOCALES).default('fr'),
   owner: personSchema,
 });
 export const centerUpdateSchema = z.object({ status: z.enum(CENTER_STATUSES) });
 export const impersonationInputSchema = z.object({
   userId: z.uuid(),
-  reason: z.string().trim().min(3, 'Indiquez la raison').max(300),
+  reason: z.string().trim().min(3, m('Indiquez la raison')).max(300),
 });
 
 /** Super admin : les centres et leurs utilisateurs, jamais le contenu des dossiers. */

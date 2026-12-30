@@ -4,6 +4,7 @@ import { z } from 'zod';
 import type { Db } from '../db/client.ts';
 import { formTemplates, formVersions } from '../db/schema.ts';
 import { BusinessRuleError, NotFoundError } from '../errors.ts';
+import { m } from '../messages.ts';
 
 const idSchema = z.string().regex(/^[a-z0-9-]{1,60}$/, 'Identifiant : minuscules, chiffres et traits d’union seulement');
 const localizedSchema = z.strictObject({ fr: z.string().max(5000), en: z.string().max(5000) });
@@ -32,8 +33,8 @@ const definitionSchema = z.strictObject({
 });
 
 export const templateInputSchema = z.object({
-  nameFr: z.string().trim().min(1, 'Nom français requis').max(200),
-  nameEn: z.string().trim().min(1, 'Nom anglais requis').max(200),
+  nameFr: z.string().trim().min(1, m('Nom français requis')).max(200),
+  nameEn: z.string().trim().min(1, m('Nom anglais requis')).max(200),
   validityMonths: z.number().int().min(1).max(60).nullable(),
 });
 export const draftSchema = z.object({ definition: definitionSchema });
@@ -96,7 +97,7 @@ export class FormTemplatesService {
       const [draft] = await tx.select().from(formVersions).where(this.draftOf(templateId));
       if (!draft) throw new BusinessRuleError('Aucun brouillon à publier');
       const problems = definitionProblems(draft.definition);
-      if (problems.length > 0) throw new BusinessRuleError(problems.join('\n'));
+      if (problems.length > 0) throw new BusinessRuleError({ untranslated: problems.join('\n') });
       await tx.update(formVersions).set({ publishedAt: new Date(), requiresRefill }).where(eq(formVersions.id, draft.id));
     });
   }

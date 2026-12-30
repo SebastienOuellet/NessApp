@@ -1,10 +1,11 @@
 import express, { type ErrorRequestHandler, type Express } from 'express';
 import { asc, eq, isNull } from 'drizzle-orm';
+import type { Locale } from '@nessapp/domain';
 import { z } from 'zod';
 import { centerInputSchema, CentersService, centerUpdateSchema, impersonationInputSchema } from './admin/centers.service.ts';
 import { AuditService } from './audit/audit.service.ts';
 import { actorOf, centerActorOf, requirePermission } from './auth/actor.ts';
-import { AuthService } from './auth/auth.service.ts';
+import { AuthService, localeOf, localeSchema } from './auth/auth.service.ts';
 import { DevIdentity, type IdentityProvider } from './auth/identity.ts';
 import { clientInputSchema, clientListSchema, ClientsService } from './clients/clients.service.ts';
 import type { FieldCipher } from './crypto/field-cipher.ts';
@@ -13,6 +14,11 @@ import { centers, users } from './db/schema.ts';
 import { BusinessRuleError, ForbiddenError, NotFoundError } from './errors.ts';
 import { answerInputSchema, ClientFormsService, tokenSchema } from './forms/client-forms.service.ts';
 import { draftSchema, FormTemplatesService, publishSchema, templateInputSchema } from './forms/form-templates.service.ts';
+import { AppointmentFormsService } from './agenda/appointment-forms.service.ts';
+import { agendaQuerySchema, appointmentInputSchema, AppointmentsService, appointmentStatusSchema } from './agenda/appointments.service.ts';
+import { serviceInputSchema, ServicesService } from './agenda/services.service.ts';
+import { NotesService, noteInputSchema } from './clients/notes.service.ts';
+import { isMessage, translate } from './messages.ts';
 import type { Mailer } from './mail/mailer.ts';
 import { OutboxService } from './mail/outbox.service.ts';
 import { memberUpdateSchema, personSchema, TeamService } from './team/team.service.ts';
@@ -30,7 +36,7 @@ export interface AppOptions {
 const uuidOf = (value: unknown) => z.uuid().parse(value);
 
 /** Contrôleurs minces : validation à l'entrée, droit exigé, puis un service. */
-export function createApp({ db, identity, mailer, cipher, appUrl, superAdminEmails }: AppOptions): { app: Express; outbox: OutboxService } {
+export function createApp({ db, identity, mailer, cipher, appUrl, superAdminEmails }: AppOptions): { app: Express; outbox: OutboxService; appointmentForms: AppointmentFormsService } {
   const auth = new AuthService(db, identity, superAdminEmails);
   const audit = new AuditService(db);
   const clients = new ClientsService(db, cipher);
@@ -38,6 +44,10 @@ export function createApp({ db, identity, mailer, cipher, appUrl, superAdminEmai
   const centersService = new CentersService(db, identity, team);
   const templates = new FormTemplatesService(db);
   const forms = new ClientFormsService(db, cipher, appUrl);
+  const notes = new NotesService(db, cipher);
+  const services = new ServicesService(db);
+  const appointmentForms = new AppointmentFormsService(db, appUrl);
+  const appointments = new AppointmentsService(db, appointmentForms);
   const outbox = new OutboxService(db, mailer);
 
   const app = express();
@@ -75,6 +85,10 @@ export function createApp({ db, identity, mailer, cipher, appUrl, superAdminEmai
 
   api.use(auth.authenticate);
   api.get('/me', (_req, res) => void res.json(actorOf(res)));
+  api.put('/me/langue', async (req, res) => {
+    await auth.setLocale(actorOf(res), localeSchema.parse(req.body).locale);
+    res.sendStatus(204);
+  });
 
   api
     .route('/clients')
@@ -99,6 +113,40 @@ export function createApp({ db, identity, mailer, cipher, appUrl, superAdminEmai
   api.get('/formulaires-remplis/:id', requirePermission('clients:read'), async (req, res) => {
     res.json(await forms.getResponse(centerActorOf(res), uuidOf(req.params['id'])));
   });
+
+  api
+    .route('/clients/:id/notes')
+    .get(requirePermission('clients:read'), async (req, res) => void res.json(await notes.list(centerActorOf(res), uuidOf(req.params['id']))))
+    .post(requirePermission('notes:write'), async (req, res) => {
+      await notes.add(centerActorOf(res), uuidOf(req.params['id']), noteInputSchema.parse(req.body).text);
+      res.sendStatus(204);
+    });
+  api.get('/clients/:id/rendez-vous', requirePermission('agenda:read'), async (req, res) => {
+    res.json(await appointments.listForClient(centerActorOf(res), uuidOf(req.params['id'])));
+  });
+
+  api.get('/praticiens', requirePermission('agenda:read'), async (_req, res) => void res.json(await team.practitioners(centerActorOf(res))));
+  api
+    .route('/services')
+    .get(requirePermission('agenda:read'), async (_req, res) => void res.json(await services.list(centerActorOf(res))))
+    .post(requirePermission('agenda:write'), async (req, res) => void res.status(201).json(await services.save(centerActorOf(res), null, serviceInputSchema.parse(req.body))));
+  api.get('/services/formulaires', requirePermission('agenda:write'), async (_req, res) => void res.json(await services.availableForms()));
+  api.put('/services/:id', requirePermission('agenda:write'), async (req, res) => {
+    res.json(await services.save(centerActorOf(res), uuidOf(req.params['id']), serviceInputSchema.parse(req.body)));
+  });
+
+  api
+    .route('/rendez-vous')
+    .get(requirePermission('agenda:read'), async (req, res) => void res.json(await appointments.listDay(centerActorOf(res), agendaQuerySchema.parse(req.query).date)))
+    .post(requirePermission('agenda:write'), async (req, res) => void res.status(201).json(await appointments.save(centerActorOf(res), null, appointmentInputSchema.parse(req.body))));
+  api
+    .route('/rendez-vous/:id')
+    .get(requirePermission('agenda:read'), async (req, res) => void res.json(await appointments.get(centerActorOf(res), uuidOf(req.params['id']))))
+    .put(requirePermission('agenda:write'), async (req, res) => void res.json(await appointments.save(centerActorOf(res), uuidOf(req.params['id']), appointmentInputSchema.parse(req.body))))
+    .patch(requirePermission('agenda:write'), async (req, res) => {
+      await appointments.setStatus(centerActorOf(res), uuidOf(req.params['id']), appointmentStatusSchema.parse(req.body).status);
+      res.sendStatus(204);
+    });
 
   api
     .route('/equipe')
@@ -143,20 +191,27 @@ export function createApp({ db, identity, mailer, cipher, appUrl, superAdminEmai
 
   api.use((_req, _res, next) => next(new NotFoundError('Adresse inconnue')));
   app.use(errorHandler);
-  return { app, outbox };
+  return { app, outbox, appointmentForms };
 }
 
-const errorHandler: ErrorRequestHandler = (error: unknown, _req, res, next) => {
+/** Nos messages seulement : ceux de zod sont techniques, et en anglais. */
+const invalidInput = (error: z.ZodError, locale: Locale) => {
+  const message = error.issues[0]?.message ?? '';
+  return translate(isMessage(message) ? message : 'Demande invalide', locale);
+};
+
+const errorHandler: ErrorRequestHandler = (error: unknown, req, res, next) => {
   if (res.headersSent) return next(error);
-  if (error instanceof z.ZodError) res.status(400).json({ error: error.issues[0]?.message ?? 'Demande invalide' });
-  else if (error instanceof ForbiddenError) res.status(403).json({ error: error.message });
-  else if (error instanceof NotFoundError) res.status(404).json({ error: error.message });
-  else if (error instanceof BusinessRuleError) res.status(422).json({ error: error.message, code: error.code });
-  else if (isHttpError(error)) res.status(error.status).json({ error: 'Demande invalide' });
+  const t = (message: string) => translate(message, localeOf(req));
+  if (error instanceof z.ZodError) res.status(400).json({ error: invalidInput(error, localeOf(req)) });
+  else if (error instanceof ForbiddenError) res.status(403).json({ error: t(error.message) });
+  else if (error instanceof NotFoundError) res.status(404).json({ error: t(error.message) });
+  else if (error instanceof BusinessRuleError) res.status(422).json({ error: t(error.message), code: error.code });
+  else if (isHttpError(error)) res.status(error.status).json({ error: t('Demande invalide') });
   else {
     // Le détail reste dans les journaux du serveur : une erreur SQL peut contenir des données.
     console.error(error);
-    res.status(500).json({ error: 'Erreur inattendue' });
+    res.status(500).json({ error: t('Erreur inattendue') });
   }
 };
 
