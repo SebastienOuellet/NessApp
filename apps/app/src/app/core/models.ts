@@ -1,4 +1,4 @@
-import type { CenterStatus, Locale, Role } from '@nessapp/domain';
+import type { Answers, CenterStatus, FormDefinition, Locale, Localized, RefillReason, Role } from '@nessapp/domain';
 
 export interface Profile {
   readonly id: string;
@@ -68,4 +68,53 @@ export interface JournalEntry {
   readonly label: string | null;
   readonly actor: string;
   readonly support: boolean;
+}
+
+/** Un formulaire publié, vu du dossier d'un client. */
+export interface ClientFormStatus {
+  readonly templateId: string;
+  readonly name: string;
+  readonly reason: RefillReason | null;
+  /** Un lien est déjà envoyé, et bon jusqu'à cette date. */
+  readonly pendingUntil: string | null;
+  readonly responses: readonly { readonly id: string; readonly signedAt: string; readonly version: number }[];
+}
+
+export interface FormResponse {
+  readonly id: string;
+  readonly clientId: string;
+  readonly clientName: string;
+  readonly name: Localized;
+  readonly version: number;
+  readonly definition: FormDefinition;
+  readonly locale: Locale;
+  readonly signedAt: string;
+  readonly answers: Answers;
+  readonly signature: string;
+}
+
+/** Ce que voit le client qui ouvre son lien. */
+export interface OpenedForm {
+  readonly centerName: string;
+  readonly firstName: string;
+  readonly locale: Locale;
+  readonly name: Localized;
+  readonly versionId: string;
+  readonly definition: FormDefinition;
+}
+
+export interface TemplateInput {
+  readonly nameFr: string;
+  readonly nameEn: string;
+  /** `null` = à chaque rendez-vous. */
+  readonly validityMonths: number | null;
+}
+
+export interface TemplateSummary extends TemplateInput {
+  readonly id: string;
+}
+
+export interface TemplateDetail extends TemplateSummary {
+  readonly draft: FormDefinition | null;
+  readonly versions: readonly { readonly number: number; readonly publishedAt: string; readonly requiresRefill: boolean; readonly definition: FormDefinition }[];
 }

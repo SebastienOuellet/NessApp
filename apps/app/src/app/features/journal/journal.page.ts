@@ -9,6 +9,8 @@ const VERBS: Record<string, string> = {
   create: 'a créé',
   update: 'a modifié',
   archive: 'a archivé',
+  'send-form': 'a envoyé un formulaire à',
+  'read-form': 'a consulté un formulaire de',
   restore: 'a restauré',
   impersonate: 'a ouvert une session de soutien en tant que',
   'impersonate-end': 'a terminé la session de soutien en tant que',
@@ -17,7 +19,7 @@ const OBJECTS: Record<string, string> = { client: 'le dossier de', user: 'l’ac
 
 export function sentenceOf({ action, entity, label }: JournalEntry): string {
   const verb = VERBS[action] ?? action;
-  return [verb, action.startsWith('impersonate') ? '' : (OBJECTS[entity] ?? entity), label ?? ''].filter(Boolean).join(' ');
+  return [verb, /impersonate|-form$/.test(action) ? '' : (OBJECTS[entity] ?? entity), label ?? ''].filter(Boolean).join(' ');
 }
 
 @Component({

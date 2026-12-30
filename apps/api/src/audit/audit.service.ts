@@ -4,7 +4,7 @@ import type { Actor, CenterActor } from '../auth/actor.ts';
 import type { Db } from '../db/client.ts';
 import { auditLog, clients, users } from '../db/schema.ts';
 
-export type AuditAction = 'read' | 'create' | 'update' | 'archive' | 'restore' | 'impersonate' | 'impersonate-end';
+export type AuditAction = 'read' | 'create' | 'update' | 'archive' | 'restore' | 'send-form' | 'read-form' | 'impersonate' | 'impersonate-end';
 export type AuditEntity = 'client' | 'user' | 'center';
 
 const LIMIT = 200;

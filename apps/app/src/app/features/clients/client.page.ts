@@ -2,10 +2,11 @@ import { ChangeDetectionStrategy, Component, effect, inject, input } from '@angu
 import { RouterLink } from '@angular/router';
 import { AuthService } from '../../core/auth.service';
 import { ClientsStore } from '../../core/clients.store';
+import { ClientForms } from '../forms/client-forms';
 
 @Component({
   selector: 'ness-client-page',
-  imports: [RouterLink],
+  imports: [ClientForms, RouterLink],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
     <a routerLink="/clients" class="link">Retour aux clients</a>
@@ -40,6 +41,7 @@ import { ClientsStore } from '../../core/clients.store';
         <div><dt class="label">Adresse</dt><dd>{{ client.address ?? 'Non fournie' }}</dd></div>
         <div><dt class="label">Langue des courriels</dt><dd>{{ client.locale === 'en' ? 'Anglais' : 'Français' }}</dd></div>
       </dl>
+      <ness-client-forms [clientId]="client.id" />
     } @else if (store.loading()) {
       <p class="mt-4 text-muted">Chargement…</p>
     }

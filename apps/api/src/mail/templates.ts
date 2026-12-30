@@ -30,3 +30,18 @@ export function invitationEmail(locale: Locale, firstName: string, centerName: s
         { label: 'Me connecter', url },
       );
 }
+
+/** Le nom du soin n'y est pas : l'objet d'un courriel s'affiche sur un écran verrouillé. */
+export function formRequestEmail(locale: Locale, firstName: string, centerName: string, url: string, days: number) {
+  return locale === 'en'
+    ? render(
+        `A form to complete for ${centerName}`,
+        [`Hello ${firstName},`, `${centerName} asks you to complete a health form before your care.`, `This personal link is valid for ${days} days. Please do not forward it.`],
+        { label: 'Complete my form', url },
+      )
+    : render(
+        `Un formulaire à remplir pour ${centerName}`,
+        [`Bonjour ${firstName},`, `${centerName} vous demande de remplir un formulaire de santé avant votre soin.`, `Ce lien personnel est valide ${days} jours. Ne le transférez pas.`],
+        { label: 'Remplir mon formulaire', url },
+      );
+}

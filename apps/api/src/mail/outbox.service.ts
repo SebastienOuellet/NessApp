@@ -39,7 +39,8 @@ export class OutboxService {
       if (claimed.length === 0) continue;
       try {
         await this.mailer.send(email);
-        await this.db.update(outboxEmails).set({ sentAt: new Date(), lastError: null }).where(eq(outboxEmails.id, email.id));
+        // Le contenu ne sert plus, et peut porter un lien d'accès personnel : on garde seulement la trace de l'envoi.
+        await this.db.update(outboxEmails).set({ sentAt: new Date(), lastError: null, text: '', html: '' }).where(eq(outboxEmails.id, email.id));
         result.sent++;
       } catch (e) {
         const lastError = (e instanceof Error ? e.message : String(e)).slice(0, 500);

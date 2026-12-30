@@ -1,6 +1,6 @@
 import { sql } from 'drizzle-orm';
-import { check, index, pgTable, smallint, text, timestamp, uuid } from 'drizzle-orm/pg-core';
-import { CENTER_STATUSES, LOCALES, ROLES } from '@nessapp/domain';
+import { boolean, check, foreignKey, index, integer, jsonb, pgTable, smallint, text, timestamp, unique, uniqueIndex, uuid } from 'drizzle-orm/pg-core';
+import { CENTER_STATUSES, LOCALES, ROLES, type FormDefinition } from '@nessapp/domain';
 
 /**
  * Règle d'or : toute table qui contient les données d'un centre a une colonne `center_id` NOT NULL, et les services
@@ -63,7 +63,98 @@ export const clients = pgTable(
     createdAt: createdAt(),
     updatedAt: at('updated_at').notNull().defaultNow(),
   },
-  (t) => [index('clients_center_name_idx').on(t.centerId, t.lastName, t.firstName)],
+  (t) => [
+    index('clients_center_name_idx').on(t.centerId, t.lastName, t.firstName),
+    // Cible des clés étrangères (client, centre) : la base refuse un formulaire rattaché au client d'un autre centre.
+    unique('clients_id_center_uq').on(t.id, t.centerId),
+  ],
+);
+
+/** Formulaire de santé (ex. « Peeling chimique »). Son contenu est dans ses versions. */
+export const formTemplates = pgTable('form_templates', {
+  id: id(),
+  nameFr: text('name_fr').notNull(),
+  nameEn: text('name_en').notNull(),
+  /** Durée de validité d'une réponse ; `null` = à remplir à chaque rendez-vous. */
+  validityMonths: smallint('validity_months'),
+  createdAt: createdAt(),
+});
+
+/**
+ * Versions d'un formulaire. Un trigger (migration 0001) refuse de modifier ou de supprimer une version publiée : une
+ * réponse signée en 2027 s'affichera toujours avec les questions de 2027.
+ */
+export const formVersions = pgTable(
+  'form_versions',
+  {
+    id: id(),
+    templateId: uuid('template_id')
+      .notNull()
+      .references(() => formTemplates.id),
+    number: integer('number').notNull(),
+    definition: jsonb('definition').$type<FormDefinition>().notNull(),
+    /** Les clients qui ont rempli une version précédente doivent recommencer. Faux = simple correction de texte. */
+    requiresRefill: boolean('requires_refill').notNull().default(true),
+    /** `null` = brouillon. */
+    publishedAt: at('published_at'),
+    createdAt: createdAt(),
+  },
+  (t) => [
+    unique('form_versions_number_uq').on(t.templateId, t.number),
+    uniqueIndex('form_versions_draft_uq').on(t.templateId).where(sql`${t.publishedAt} is null`),
+  ],
+);
+
+/** Lien envoyé à un client pour remplir un formulaire. Le jeton n'est jamais gardé, seulement son empreinte. */
+export const formRequests = pgTable(
+  'form_requests',
+  {
+    id: id(),
+    centerId: uuid('center_id').notNull(),
+    clientId: uuid('client_id').notNull(),
+    templateId: uuid('template_id')
+      .notNull()
+      .references(() => formTemplates.id),
+    /** Version montrée à la dernière ouverture du lien : c'est elle que le client remplit. */
+    versionId: uuid('version_id').references(() => formVersions.id),
+    tokenHash: text('token_hash').notNull().unique(),
+    expiresAt: at('expires_at').notNull(),
+    completedAt: at('completed_at'),
+    createdAt: createdAt(),
+  },
+  (t) => [
+    foreignKey({ columns: [t.clientId, t.centerId], foreignColumns: [clients.id, clients.centerId] }),
+    index('form_requests_client_idx').on(t.clientId),
+  ],
+);
+
+/** Formulaire rempli et signé. Jamais modifié : une correction du client est une nouvelle réponse. */
+export const formResponses = pgTable(
+  'form_responses',
+  {
+    id: id(),
+    centerId: uuid('center_id').notNull(),
+    clientId: uuid('client_id').notNull(),
+    templateId: uuid('template_id')
+      .notNull()
+      .references(() => formTemplates.id),
+    versionId: uuid('version_id')
+      .notNull()
+      .references(() => formVersions.id),
+    requestId: uuid('request_id')
+      .notNull()
+      .unique()
+      .references(() => formRequests.id),
+    /** Langue dans laquelle le client a lu et signé. */
+    locale: text('locale', { enum: LOCALES }).notNull(),
+    /** Réponses et signature, chiffrées ensemble (`FieldCipher`). */
+    contentEncrypted: text('content_encrypted').notNull(),
+    signedAt: at('signed_at').notNull().defaultNow(),
+  },
+  (t) => [
+    foreignKey({ columns: [t.clientId, t.centerId], foreignColumns: [clients.id, clients.centerId] }),
+    index('form_responses_client_idx').on(t.clientId, t.templateId, t.signedAt),
+  ],
 );
 
 /** Sessions « en tant que » : un super admin agit comme un utilisateur, sans son mot de passe, pour un temps limité. */

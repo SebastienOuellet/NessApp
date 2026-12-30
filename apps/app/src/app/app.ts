@@ -1,7 +1,9 @@
 import { DatePipe } from '@angular/common';
 import { ChangeDetectionStrategy, Component, computed, inject } from '@angular/core';
-import { RouterLink, RouterLinkActive, RouterOutlet } from '@angular/router';
+import { toSignal } from '@angular/core/rxjs-interop';
+import { NavigationEnd, Router, RouterLink, RouterLinkActive, RouterOutlet } from '@angular/router';
 import type { Permission } from '@nessapp/domain';
+import { filter, map } from 'rxjs';
 import { AuthService } from './core/auth.service';
 
 const NAV: readonly { readonly path: string; readonly label: string; readonly permission: Permission }[] = [
@@ -9,6 +11,7 @@ const NAV: readonly { readonly path: string; readonly label: string; readonly pe
   { path: '/equipe', label: 'Équipe', permission: 'team:manage' },
   { path: '/journal', label: 'Journal', permission: 'journal:read' },
   { path: '/admin/centres', label: 'Centres', permission: 'centers:manage' },
+  { path: '/admin/formulaires', label: 'Formulaires', permission: 'centers:manage' },
 ];
 
 @Component({
@@ -16,7 +19,7 @@ const NAV: readonly { readonly path: string; readonly label: string; readonly pe
   imports: [RouterOutlet, RouterLink, RouterLinkActive, DatePipe],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
-    @if (auth.profile(); as me) {
+    @if (staffPage() && auth.profile(); as me) {
       <div class="sticky top-0 z-10">
         @if (me.impersonator; as admin) {
           <div class="flex flex-wrap items-center justify-center gap-x-4 gap-y-1 bg-rose-dark px-4 py-2 text-sm text-white" role="status">
@@ -61,6 +64,14 @@ const NAV: readonly { readonly path: string; readonly label: string; readonly pe
 })
 export class App {
   protected readonly auth = inject(AuthService);
+  /** Pas de menu sur la page du client : au salon, il remplit son formulaire sur la tablette de l'employé. */
+  protected readonly staffPage = toSignal(
+    inject(Router).events.pipe(
+      filter((e) => e instanceof NavigationEnd),
+      map((e) => !/^\/formulaire([?#]|$)/.test(e.urlAfterRedirects)),
+    ),
+    { initialValue: false },
+  );
   protected readonly nav = computed(() => NAV.filter((item) => this.auth.can(item.permission)));
   protected readonly name = computed(() => {
     const me = this.auth.profile();

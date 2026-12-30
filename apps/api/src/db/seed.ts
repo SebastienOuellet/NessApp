@@ -2,7 +2,8 @@ import { searchKey, type Role } from '@nessapp/domain';
 import { cipherContext } from '../clients/clients.service.ts';
 import type { FieldCipher } from '../crypto/field-cipher.ts';
 import type { Db } from './client.ts';
-import { centers, clients, users } from './schema.ts';
+import { centers, clients, formTemplates, formVersions, users } from './schema.ts';
+import { PEELING, WAXING } from './seed-forms.ts';
 
 /** Données FICTIVES : deux centres, pour voir tout de suite qu'aucun ne voit l'autre. Ne fait rien si la base n'est pas vide. */
 export async function seedDev(db: Db, cipher: FieldCipher): Promise<void> {
@@ -39,6 +40,18 @@ export async function seedDev(db: Db, cipher: FieldCipher): Promise<void> {
       client(lilas!.id, 'Sofia', 'Nguyen', '819 555-0113', 'Enceinte (2e trimestre) : pas de peeling.'),
       client(erable!.id, 'Catherine', 'Bélanger', '819 555-0211', null),
       client(erable!.id, 'David', 'Fortin', '819 555-0212', 'Diabète de type 1.'),
+    ]);
+    const [peeling, waxing] = await tx
+      .insert(formTemplates)
+      .values([
+        { nameFr: 'Peeling chimique', nameEn: 'Chemical peel', validityMonths: null },
+        { nameFr: 'Épilation', nameEn: 'Hair removal', validityMonths: 6 },
+      ])
+      .returning();
+    const publishedAt = new Date();
+    await tx.insert(formVersions).values([
+      { templateId: peeling!.id, number: 1, definition: PEELING, publishedAt },
+      { templateId: waxing!.id, number: 1, definition: WAXING, publishedAt },
     ]);
   });
 }
