@@ -12,8 +12,8 @@ export const durationSchema = z.number().int().min(5, m('Durée : de 5 minutes �
 
 export const serviceInputSchema = z
   .object({
-    /** Type de la liste du super admin ; `null` = autre soin. */
-    treatmentId: z.uuid().nullable().default(null),
+    /** Type de la liste du super admin : un centre n'offre rien d'autre. */
+    treatmentId: z.uuid(m('Choisissez un type de soin')),
     nameFr: z.string().trim().min(1, m('Nom du soin requis')).max(200),
     /** Vide = même nom qu'en français. */
     nameEn: z.string().trim().max(200).default(''),
@@ -65,10 +65,8 @@ export class ServicesService {
   async save(actor: CenterActor, id: string | null, { templateIds, archived, ...input }: z.output<typeof serviceInputSchema>) {
     return this.db.transaction(async (tx) => {
       await requirePublished(tx, templateIds);
-      if (input.treatmentId) {
-        const [current] = id ? await tx.select({ treatmentId: services.treatmentId }).from(services).where(and(eq(services.id, id), eq(services.centerId, actor.center.id))) : [];
-        await TreatmentsService.requireUsable(tx, input.treatmentId, current?.treatmentId ?? null);
-      }
+      const [current] = id ? await tx.select({ treatmentId: services.treatmentId }).from(services).where(and(eq(services.id, id), eq(services.centerId, actor.center.id))) : [];
+      await TreatmentsService.requireUsable(tx, input.treatmentId, current?.treatmentId ?? null);
       const columns = { ...input, archivedAt: archived ? new Date() : null };
       const [row] = id
         ? await tx

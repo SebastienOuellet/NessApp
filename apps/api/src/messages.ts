@@ -34,6 +34,7 @@ const ENGLISH = {
   'Les abonnements ne sont pas configurés': 'Subscriptions are not set up',
   'Limite d’utilisateurs de votre forfait atteinte': 'Your plan’s user limit has been reached',
   'Limite de dossiers de votre forfait atteinte': 'Your plan’s client file limit has been reached',
+  'Choisissez un type de soin': 'Choose a service type',
   'Cette note a plus de 60 minutes. Ajoutez-en une autre.': 'This note is more than 60 minutes old. Add another one.',
   'Note introuvable': 'Note not found',
   'Seul l’auteur d’une note peut la modifier': 'Only the author of a note can edit it',

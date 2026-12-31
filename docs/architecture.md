@@ -30,7 +30,7 @@
 - Les heures sont enregistrées en UTC et affichées dans le fuseau du centre (`centers.time_zone`).
 - Le super admin tient la liste des types de soins (`treatments`) et leurs formulaires obligatoires, pour tous les centres.
   Un centre choisit un type, peut ajouter d'autres formulaires, mais pas enlever ceux du type. `requiredForms` réunit les
-  deux ; un changement vaut tout de suite, aussi pour les rendez-vous déjà pris. « Autre soin » n'impose rien.
+  deux ; un changement vaut tout de suite, aussi pour les rendez-vous déjà pris. Un centre ne peut pas offrir un soin hors de la liste.
 - L'agenda s'affiche par jour, semaine ou mois (`calendarDays`, `placeInLanes` dans le domaine ; l'app mobile a sa copie de
   `calendarDays` en Dart, avec les mêmes cas de test). Les rendez-vous annulés n'apparaissent que dans la vue jour.
 - `AppointmentFormsService.sendDue` passe toutes les 5 minutes, et à chaque

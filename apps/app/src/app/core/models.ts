@@ -148,7 +148,7 @@ export interface Service {
   readonly name: Localized;
   readonly durationMinutes: number;
   readonly archived: boolean;
-  /** `null` : autre soin, sans formulaire imposé. */
+  /** `null` : créé avant la liste des types ; à choisir pour l'enregistrer. */
   readonly treatmentId: string | null;
   readonly imposedTemplateIds: readonly string[];
   /** Ajoutés par le centre. */
@@ -156,7 +156,7 @@ export interface Service {
 }
 
 export interface ServiceInput {
-  readonly treatmentId: string | null;
+  readonly treatmentId: string;
   readonly nameFr: string;
   readonly nameEn: string;
   readonly durationMinutes: number;

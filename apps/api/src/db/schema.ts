@@ -203,7 +203,7 @@ export const services = pgTable(
     centerId: uuid('center_id')
       .notNull()
       .references(() => centers.id),
-    /** `null` : soin hors de la liste, sans formulaire imposé. */
+    /** `null` : soin créé avant la liste des types ; il en faut un pour l'enregistrer à nouveau. */
     treatmentId: uuid('treatment_id').references(() => treatments.id),
     nameFr: text('name_fr').notNull(),
     nameEn: text('name_en').notNull(),

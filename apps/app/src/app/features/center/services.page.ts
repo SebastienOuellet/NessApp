@@ -41,7 +41,6 @@ import { formValues } from '../../shared/form-values';
             @for (type of types(); track type.id) {
               <option [value]="type.id" [selected]="type.id === typeId()">{{ pick(type.name) }}</option>
             }
-            <option [value]="other" [selected]="typeId() === other">{{ t('Autre soin', 'Other service') }}</option>
           </select>
         </label>
         <div class="grid gap-4 sm:grid-cols-3">
@@ -86,7 +85,6 @@ export class ServicesPage {
   protected readonly editing = signal<Service | null>(null);
   protected readonly t = t;
   protected readonly pick = pick;
-  protected readonly other = 'autre';
   protected readonly typeId = signal('');
   protected readonly types = computed<readonly FormName[]>(() => {
     const [service, types] = [this.editing(), this.store.treatments()];
@@ -111,7 +109,7 @@ export class ServicesPage {
 
   protected edit(service: Service | null): void {
     this.editing.set(service);
-    this.typeId.set(service ? (service.treatmentId ?? this.other) : '');
+    this.typeId.set(service?.treatmentId ?? '');
   }
 
   /** Propose le nom du type, sans écraser celui que le centre a écrit. */
@@ -129,7 +127,7 @@ export class ServicesPage {
     const value = formValues(event);
     const form = event.target as HTMLFormElement;
     const saved = await this.store.saveService(this.editing()?.id ?? null, {
-      treatmentId: this.typeId() === this.other ? null : this.typeId(),
+      treatmentId: this.typeId(),
       nameFr: value('nameFr'),
       nameEn: value('nameEn'),
       durationMinutes: Number(value('duration')),

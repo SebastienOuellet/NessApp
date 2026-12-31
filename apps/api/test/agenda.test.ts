@@ -13,6 +13,7 @@ let t: Awaited<ReturnType<typeof setup>>;
 let clientId: string;
 let peel: { id: string; imposedTemplateIds: string[] };
 let emma: string;
+let massage: string;
 
 const book = (date: string, time: string, extra: object = {}, email = JULIE) =>
   t.call('post', '/rendez-vous', email, { clientId, serviceId: peel.id, employeeId: emma, date, time, durationMinutes: 60, ...extra });
@@ -35,6 +36,7 @@ beforeAll(async () => {
   clientId = (await t.clientsOf(JULIE)).find((c) => c.firstName === 'Mélanie')!.id;
   peel = (await t.call('get', '/services', JULIE)).body.find((s: { name: { fr: string } }) => s.name.fr === 'Peeling chimique');
   emma = await t.userId(JULIE, EMMA);
+  massage = (await t.call('get', '/services/types', JULIE)).body.find((x: { name: { fr: string } }) => x.name.fr === 'Massage').id;
 });
 
 describe('formulaires envoyés tout seuls', () => {
@@ -98,7 +100,7 @@ describe('formulaires envoyés tout seuls', () => {
 
   it('deux formulaires exigés : un seul courriel, deux liens', async () => {
     const templateIds = (await t.call('get', '/services/formulaires', JULIE)).body.map((f: { id: string }) => f.id);
-    const { id: serviceId } = (await t.call('post', '/services', JULIE, { nameFr: 'Forfait', durationMinutes: 30, templateIds })).body;
+    const { id: serviceId } = (await t.call('post', '/services', JULIE, { treatmentId: massage, nameFr: 'Forfait', durationMinutes: 30, templateIds })).body;
     const input = { firstName: 'Ana', lastName: 'Silva', email: 'ana@exemple.test', locale: 'en' };
     const { id } = (await t.call('post', '/clients', JULIE, input)).body;
     await book(day(4), '13:00', { clientId: id, serviceId });
@@ -141,9 +143,9 @@ describe('agenda', () => {
   });
 
   it('un soin archivé ne se réserve plus, mais garde ses rendez-vous', async () => {
-    const { id: serviceId } = (await t.call('post', '/services', JULIE, { nameFr: 'Ancien soin', durationMinutes: 30, templateIds: [] })).body;
+    const { id: serviceId } = (await t.call('post', '/services', JULIE, { treatmentId: massage, nameFr: 'Ancien soin', durationMinutes: 30, templateIds: [] })).body;
     const { id } = (await book(day(42), '09:00', { serviceId })).body;
-    await t.call('put', `/services/${serviceId}`, JULIE, { nameFr: 'Ancien soin', durationMinutes: 30, templateIds: [], archived: true });
+    await t.call('put', `/services/${serviceId}`, JULIE, { treatmentId: massage, nameFr: 'Ancien soin', durationMinutes: 30, templateIds: [], archived: true });
     expect((await book(day(42), '15:00', { serviceId })).status).toBe(404);
     expect((await appointment(id)).service.name).toEqual({ fr: 'Ancien soin', en: 'Ancien soin' });
   });
@@ -173,6 +175,13 @@ describe('types de soins', () => {
     expect((await types('/services/types', JULIE)).map((x) => x.id)).not.toContain(facial.id);
     const save = (method: 'post' | 'put', path: string) => t.call(method, path, JULIE, { treatmentId: facial.id, nameFr: 'x', durationMinutes: 30, templateIds: [] });
     expect([(await save('post', '/services')).status, (await save('put', `/services/${serviceId}`)).status]).toEqual([404, 200]);
+  });
+
+  it('un centre n’offre que les soins de la liste', async () => {
+    const save = (extra: object) => t.call('post', '/services', JULIE, { nameFr: 'Soin maison', durationMinutes: 30, templateIds: [], ...extra });
+    expect((await save({})).body.error).toBe('Choisissez un type de soin');
+    expect((await save({ treatmentId: null })).status).toBe(400);
+    expect((await save({ treatmentId: crypto.randomUUID() })).status).toBe(404);
   });
 
   it('réservés au super admin', async () => {
@@ -213,7 +222,7 @@ describe('isolation et droits', () => {
     const statuses = await Promise.all([
       t.call('get', `/rendez-vous/${row!.id}`, MARC),
       t.call('patch', `/rendez-vous/${row!.id}`, MARC, { status: 'cancelled' }),
-      t.call('put', `/services/${peel.id}`, MARC, { nameFr: 'x', durationMinutes: 30, templateIds: [] }),
+      t.call('put', `/services/${peel.id}`, MARC, { treatmentId: massage, nameFr: 'x', durationMinutes: 30, templateIds: [] }),
       t.call('get', `/clients/${clientId}/notes`, MARC),
       t.call('post', `/clients/${clientId}/notes`, MARC, { text: 'x' }),
       book(day(50), '09:00', {}, MARC),
