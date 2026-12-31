@@ -3,8 +3,9 @@
 ## Accès
 
 - `centerId` vient toujours de l'utilisateur connecté, jamais de la requête. La ressource d'un autre centre répond 404.
-- Employé : consulte l'agenda et les dossiers, ajoute ses notes de soin, ne modifie rien d'autre. Responsable : agenda,
-  soins, clients, équipe, journal. Super admin : centres et formulaires.
+- Employé : consulte l'agenda et les dossiers, ajoute ses notes de soin et les corrige pendant 60 minutes,
+  ne modifie rien d'autre. Responsable : agenda,
+  soins, clients, équipe, journal. Super admin : centres, formulaires et types de soins.
 - « En tant que » : le super admin ouvre une session de 60 minutes, avec une raison, sans mot de passe. Chaque action est
   marquée « Soutien NessApp » dans le journal du centre.
 - Le journal est écrit dans la même transaction que l'action, avec des identifiants seulement.
@@ -26,7 +27,12 @@
 
 - La base vérifie que client, soin et personne sont du même centre. Une personne n'a jamais deux rendez-vous en même temps.
 - Les heures sont enregistrées en UTC et affichées dans le fuseau du centre (`centers.time_zone`).
-- Un soin peut exiger des formulaires. `AppointmentFormsService.sendDue` passe toutes les 5 minutes, et à chaque
+- Le super admin tient la liste des types de soins (`treatments`) et leurs formulaires obligatoires, pour tous les centres.
+  Un centre choisit un type, peut ajouter d'autres formulaires, mais pas enlever ceux du type. `requiredForms` réunit les
+  deux ; un changement vaut tout de suite, aussi pour les rendez-vous déjà pris. « Autre soin » n'impose rien.
+- L'agenda s'affiche par jour, semaine ou mois (`calendarDays`, `placeInLanes` dans le domaine ; l'app mobile a sa copie de
+  `calendarDays` en Dart, avec les mêmes cas de test). Les rendez-vous annulés n'apparaissent que dans la vue jour.
+- `AppointmentFormsService.sendDue` passe toutes les 5 minutes, et à chaque
   réservation : une semaine avant le rendez-vous, il envoie en un seul courriel ce que le client doit remplir. Il ne renvoie
   rien si le client a déjà un lien valide. Si un formulaire change après avoir été signé, le nouveau repart tout seul.
 - Formulaire « à chaque rendez-vous » : il doit être signé après la visite précédente et dans les 14 jours avant le soin.

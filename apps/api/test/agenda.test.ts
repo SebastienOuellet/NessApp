@@ -11,7 +11,7 @@ const at = (n: number, time = '09:00') => toInstant({ date: day(n), time }, QC)!
 
 let t: Awaited<ReturnType<typeof setup>>;
 let clientId: string;
-let peel: { id: string; templateIds: string[] };
+let peel: { id: string; imposedTemplateIds: string[] };
 let emma: string;
 
 const book = (date: string, time: string, extra: object = {}, email = JULIE) =>
@@ -62,7 +62,7 @@ describe('formulaires envoyés tout seuls', () => {
     expect((await appointment(id)).missingForms).toEqual([]);
     expect(await t.appointmentForms.sendDue()).toBe(0);
 
-    const template = (await t.call('get', `/admin/formulaires/${peel.templateIds[0]}`, ADMIN)).body;
+    const template = (await t.call('get', `/admin/formulaires/${peel.imposedTemplateIds[0]}`, ADMIN)).body;
     const definition = { sections: template.versions[0].definition.sections.map((s: object) => ({ ...s, title: { fr: 'Nouveau', en: 'New' } })) };
     await t.call('put', `/admin/formulaires/${template.id}/brouillon`, ADMIN, { definition });
     await t.call('post', `/admin/formulaires/${template.id}/publier`, ADMIN, { requiresRefill: true });
@@ -117,6 +117,15 @@ describe('agenda', () => {
     expect(await appointment(id)).toMatchObject({ date: day(40), time: '23:30', endTime: '00:15', employee: { name: 'Emma Roy' } });
   });
 
+  it('une semaine ou un mois à la fois', async () => {
+    const ids = [(await book(day(80), '00:00')).body.id, (await book(day(86), '23:30', { durationMinutes: 30 })).body.id];
+    await book(day(87), '00:00');
+    const list = async (days: number, email = EMMA) => (await t.call('get', `/rendez-vous?date=${day(80)}&days=${days}`, email)).body;
+    expect((await list(7)).map((a: { id: string }) => a.id)).toEqual(ids);
+    expect(await list(42, MARC)).toEqual([]);
+    expect((await t.call('get', `/rendez-vous?date=${day(80)}&days=400`, EMMA)).status).toBe(400);
+  });
+
   it('refuse deux rendez-vous en même temps pour la même personne, même simultanés', async () => {
     const both = await Promise.all([book(day(41), '10:00'), book(day(41), '10:30')]);
     expect(both.map((r) => r.status).sort()).toEqual([201, 422]);
@@ -140,13 +149,61 @@ describe('agenda', () => {
   });
 });
 
+describe('types de soins', () => {
+  type Treatment = { id: string; name: { fr: string; en: string }; templateIds: string[] };
+  const types = async (path: string, email: string): Promise<Treatment[]> => (await t.call('get', path, email)).body;
+
+  it('le super admin impose un formulaire, même aux rendez-vous déjà pris ; le centre ne peut pas l’enlever', async () => {
+    const facial = (await types('/admin/soins', ADMIN)).find((x) => x.name.fr === 'Soin du visage')!;
+    const waxing = (await types('/admin/soins', ADMIN)).find((x) => x.name.fr === 'Épilation à la cire')!.templateIds;
+    const { id: serviceId } = (await t.call('post', '/services', JULIE, { treatmentId: facial.id, nameFr: 'Soin éclat', durationMinutes: 30, templateIds: [] })).body;
+    const { id } = (await book(day(60), '09:00', { serviceId })).body;
+    expect((await appointment(id)).missingForms).toEqual([]);
+
+    const input = { nameFr: facial.name.fr, nameEn: facial.name.en, templateIds: waxing };
+    expect((await t.call('put', `/admin/soins/${facial.id}`, ADMIN, input)).status).toBe(200);
+    expect((await appointment(id)).missingForms).toMatchObject([{ templateId: waxing[0] }]);
+    // Ajouté aussi par le centre : demandé une seule fois. Retiré par le centre : toujours exigé.
+    for (const templateIds of [waxing, []]) {
+      await t.call('put', `/services/${serviceId}`, JULIE, { treatmentId: facial.id, nameFr: 'Soin éclat', durationMinutes: 30, templateIds });
+      expect((await appointment(id)).missingForms).toHaveLength(1);
+    }
+
+    await t.call('put', `/admin/soins/${facial.id}`, ADMIN, { ...input, templateIds: [], archived: true });
+    expect((await types('/services/types', JULIE)).map((x) => x.id)).not.toContain(facial.id);
+    const save = (method: 'post' | 'put', path: string) => t.call(method, path, JULIE, { treatmentId: facial.id, nameFr: 'x', durationMinutes: 30, templateIds: [] });
+    expect([(await save('post', '/services')).status, (await save('put', `/services/${serviceId}`)).status]).toEqual([404, 200]);
+  });
+
+  it('réservés au super admin', async () => {
+    const input = { nameFr: 'x', nameEn: 'x', templateIds: [] };
+    for (const email of [JULIE, EMMA]) expect((await t.call('post', '/admin/soins', email, input)).status).toBe(403);
+    expect((await t.call('get', '/services/types', EMMA)).status).toBe(403);
+  });
+});
+
 describe('notes de soin', () => {
-  it('un employé ajoute la sienne, chiffrée et signée de son nom ; aucune route pour la changer', async () => {
+  it('un employé ajoute la sienne, chiffrée et signée de son nom, et la corrige pendant 60 minutes', async () => {
     expect((await t.call('post', `/clients/${clientId}/notes`, EMMA, { text: 'Rougeur au front', authorId: 'x' })).status).toBe(204);
     const notes = (await t.call('get', `/clients/${clientId}/notes`, JULIE)).body;
     expect(notes).toMatchObject([{ text: 'Rougeur au front', author: 'Emma Roy' }]);
     expect(JSON.stringify(await t.db.select().from(treatmentNotes))).not.toContain('Rougeur');
-    for (const method of ['put', 'patch', 'delete'] as const) expect((await t.call(method, `/clients/${clientId}/notes/${notes[0].id}`, JULIE, { text: 'x' })).status).toBe(404);
+    expect(notes[0].editableUntil).toBeNull();
+
+    const path = `/clients/${clientId}/notes/${notes[0].id}`;
+    const edit = (email: string, text: string) => t.call('put', path, email, { text });
+    const [mine] = (await t.call('get', `/clients/${clientId}/notes`, EMMA)).body;
+    expect(Date.parse(mine.editableUntil) - Date.parse(mine.createdAt)).toBe(3_600_000);
+    expect((await edit(EMMA, 'Rougeur au menton')).status).toBe(204);
+    // Ni sa responsable, ni un autre centre, ni par le dossier d'un autre client.
+    const other = (await t.clientsOf(JULIE)).find((c) => c.id !== clientId)!.id;
+    expect([(await edit(JULIE, 'x')).status, (await edit(MARC, 'x')).status, (await t.call('put', `/clients/${other}/notes/${notes[0].id}`, EMMA, { text: 'x' })).status]).toEqual([403, 404, 404]);
+    await t.db.update(treatmentNotes).set({ createdAt: new Date(Date.now() - 3_600_000) });
+    expect((await edit(EMMA, 'Trop tard')).status).toBe(422);
+    expect((await t.call('delete', path, EMMA)).status).toBe(404);
+    const [final] = (await t.call('get', `/clients/${clientId}/notes`, EMMA)).body;
+    expect(final).toMatchObject({ text: 'Rougeur au menton', editableUntil: null, editedAt: expect.any(String) });
+    expect((await t.call('get', '/journal', JULIE)).body.filter((e: { action: string }) => e.action === 'edit-note')).toHaveLength(1);
   });
 });
 

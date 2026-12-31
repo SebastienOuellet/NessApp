@@ -1,4 +1,4 @@
-import { and, asc, desc, eq, isNotNull, isNull, max } from 'drizzle-orm';
+import { and, asc, desc, eq, exists, inArray, isNotNull, isNull, max } from 'drizzle-orm';
 import { definitionProblems, FIELD_TYPES, type FormDefinition } from '@nessapp/domain';
 import { z } from 'zod';
 import type { Db } from '../db/client.ts';
@@ -48,6 +48,24 @@ export async function publishedVersions(db: Db, templateId: string) {
     db.select({ number: max(formVersions.number) }).from(formVersions).where(and(published, eq(formVersions.requiresRefill, true))),
   ]);
   return current ? { current, minVersion: min?.number ?? 1 } : null;
+}
+
+export const isPublished = (db: Db) =>
+  exists(
+    db
+      .select({ id: formVersions.id })
+      .from(formVersions)
+      .where(and(eq(formVersions.templateId, formTemplates.id), isNotNull(formVersions.publishedAt))),
+  );
+
+/** `ids` sans doublon. */
+export async function requirePublished(db: Db, ids: readonly string[]): Promise<void> {
+  if (ids.length === 0) return;
+  const known = await db
+    .select({ id: formTemplates.id })
+    .from(formTemplates)
+    .where(and(inArray(formTemplates.id, [...ids]), isPublished(db)));
+  if (known.length !== ids.length) throw new NotFoundError('Formulaire introuvable');
 }
 
 /** Bibliothèque de formulaires, tenue par le super admin : un brouillon qu'on modifie, des versions qui ne bougent plus. */

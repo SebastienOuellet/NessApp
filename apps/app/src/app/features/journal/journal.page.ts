@@ -23,6 +23,7 @@ const SENTENCES: Record<string, Localized> = {
   'send-form': { fr: 'a envoyé un formulaire à', en: 'sent a form to' },
   'read-form': { fr: 'a consulté un formulaire de', en: 'viewed a form from' },
   'add-note': { fr: 'a ajouté une note au dossier de', en: 'added a note to the file of' },
+  'edit-note': { fr: 'a corrigé une note au dossier de', en: 'corrected a note in the file of' },
   'add-photo': { fr: 'a ajouté une photo au dossier de', en: 'added a photo to the file of' },
   'read-photo': { fr: 'a agrandi une photo du dossier de', en: 'enlarged a photo from the file of' },
   'delete-photo': { fr: 'a supprimé une photo du dossier de', en: 'deleted a photo from the file of' },

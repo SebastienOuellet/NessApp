@@ -2,13 +2,15 @@ import { inject } from '@angular/core';
 import { patchState, signalStore, withMethods, withState } from '@ngrx/signals';
 import type { FormDefinition } from '@nessapp/domain';
 import { Api, messageOf } from './api';
-import type { TemplateDetail, TemplateInput, TemplateSummary } from './models';
+import type { FormName, TemplateDetail, TemplateInput, TemplateSummary } from './models';
 
 /** Super admin : la bibliothèque de formulaires et leurs versions. */
 export const TemplatesStore = signalStore(
   { providedIn: 'root' },
   withState({
     templates: [] as readonly TemplateSummary[],
+    /** Ceux qu'on peut imposer à un soin. */
+    published: [] as readonly FormName[],
     current: null as TemplateDetail | null,
     busy: false,
     error: null as string | null,
@@ -28,6 +30,7 @@ export const TemplatesStore = signalStore(
     const read = async (id: string) => patchState(store, { current: await api.get<TemplateDetail>(`/admin/formulaires/${id}`) });
     return {
       load: () => run(async () => patchState(store, { templates: await api.get<TemplateSummary[]>('/admin/formulaires') })),
+      loadPublished: () => run(async () => patchState(store, { published: await api.get<FormName[]>('/admin/formulaires/publies') })),
       open: (id: string) => {
         patchState(store, { current: null });
         return run(() => read(id));

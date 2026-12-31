@@ -2,23 +2,24 @@ import { inject } from '@angular/core';
 import { patchState, signalStore, withMethods, withState } from '@ngrx/signals';
 import type { AppointmentStatus } from '@nessapp/domain';
 import { Api, messageOf } from './api';
-import type { Appointment, AppointmentInput, FormName, Practitioner, Service, ServiceInput } from './models';
+import type { Appointment, AppointmentInput, FormName, Practitioner, Service, ServiceInput, TreatmentType } from './models';
 
 export const AgendaStore = signalStore(
   { providedIn: 'root' },
   withState({
-    /** Le jour, ou le client, affiché. */
+    /** Les jours, ou le client, affichés. */
     appointments: null as readonly Appointment[] | null,
     current: null as Appointment | null,
     services: [] as readonly Service[],
     practitioners: [] as readonly Practitioner[],
     /** Formulaires de la bibliothèque, pour les associer à un soin. */
     forms: [] as readonly FormName[],
+    treatments: [] as readonly TreatmentType[],
     busy: false,
     error: null as string | null,
   }),
   withMethods((store, api = inject(Api)) => {
-    /** Liste affichée : une réponse arrivée après un changement de jour est ignorée. */
+    /** Liste affichée : une réponse arrivée après un changement de date est ignorée. */
     let shown = '';
     const run = async (action: () => Promise<unknown>): Promise<boolean> => {
       patchState(store, { busy: true, error: null });
@@ -44,10 +45,17 @@ export const AgendaStore = signalStore(
     const readServices = async () => patchState(store, { services: await api.get<Service[]>('/services') });
     const readPractitioners = async () => patchState(store, { practitioners: await api.get<Practitioner[]>('/praticiens') });
     return {
-      openDay: (date: string) => show(`/rendez-vous?date=${date}`),
+      openDays: (first: string, days: number) => show(`/rendez-vous?date=${first}&days=${days}`),
       openClient: (id: string) => show(`/clients/${id}/rendez-vous`),
       loadPractitioners: () => run(readPractitioners),
-      loadServices: () => run(async () => Promise.all([readServices(), api.get<FormName[]>('/services/formulaires').then((forms) => patchState(store, { forms }))])),
+      loadServices: () =>
+        run(() =>
+          Promise.all([
+            readServices(),
+            api.get<FormName[]>('/services/formulaires').then((forms) => patchState(store, { forms })),
+            api.get<TreatmentType[]>('/services/types').then((treatments) => patchState(store, { treatments })),
+          ]),
+        ),
       /** Ce qu'il faut pour réserver ; `id` : le rendez-vous à déplacer. */
       openForm: (id: string | undefined) => {
         patchState(store, { current: null });

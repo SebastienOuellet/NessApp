@@ -20,6 +20,7 @@ import { AppointmentFormsService } from './agenda/appointment-forms.service.ts';
 import { agendaQuerySchema, appointmentInputSchema, AppointmentsService, appointmentStatusSchema } from './agenda/appointments.service.ts';
 import { RemindersService } from './agenda/reminders.service.ts';
 import { serviceInputSchema, ServicesService } from './agenda/services.service.ts';
+import { treatmentInputSchema, TreatmentsService } from './agenda/treatments.service.ts';
 import { NotesService, noteInputSchema } from './clients/notes.service.ts';
 import { PHOTO_LIMIT, PhotosService } from './clients/photos.service.ts';
 import { isMessage, translate } from './messages.ts';
@@ -54,6 +55,7 @@ export function createApp({ db, identity, mailer, cipher, appUrl, superAdminEmai
   const notes = new NotesService(db, cipher);
   const photos = new PhotosService(db, cipher);
   const services = new ServicesService(db);
+  const treatments = new TreatmentsService(db);
   const appointmentForms = new AppointmentFormsService(db, appUrl);
   const appointments = new AppointmentsService(db, appointmentForms);
   const reminders = new RemindersService(db);
@@ -135,6 +137,10 @@ export function createApp({ db, identity, mailer, cipher, appUrl, superAdminEmai
       await notes.add(centerActorOf(res), uuidOf(req.params['id']), noteInputSchema.parse(req.body).text);
       res.sendStatus(204);
     });
+  api.put('/clients/:id/notes/:noteId', requirePermission('notes:write'), async (req, res) => {
+    await notes.edit(centerActorOf(res), uuidOf(req.params['id']), uuidOf(req.params['noteId']), noteInputSchema.parse(req.body).text);
+    res.sendStatus(204);
+  });
   // `notes:write` : qui fait le soin prend aussi les photos.
   api
     .route('/clients/:id/photos')
@@ -159,13 +165,14 @@ export function createApp({ db, identity, mailer, cipher, appUrl, superAdminEmai
     .get(requirePermission('agenda:read'), async (_req, res) => void res.json(await services.list(centerActorOf(res))))
     .post(requirePermission('agenda:write'), async (req, res) => void res.status(201).json(await services.save(centerActorOf(res), null, serviceInputSchema.parse(req.body))));
   api.get('/services/formulaires', requirePermission('agenda:write'), async (_req, res) => void res.json(await services.availableForms()));
+  api.get('/services/types', requirePermission('agenda:write'), async (_req, res) => void res.json(await treatments.list(false)));
   api.put('/services/:id', requirePermission('agenda:write'), async (req, res) => {
     res.json(await services.save(centerActorOf(res), uuidOf(req.params['id']), serviceInputSchema.parse(req.body)));
   });
 
   api
     .route('/rendez-vous')
-    .get(requirePermission('agenda:read'), async (req, res) => void res.json(await appointments.listDay(centerActorOf(res), agendaQuerySchema.parse(req.query).date)))
+    .get(requirePermission('agenda:read'), async (req, res) => void res.json(await appointments.listDays(centerActorOf(res), agendaQuerySchema.parse(req.query))))
     .post(requirePermission('agenda:write'), async (req, res) => void res.status(201).json(await appointments.save(centerActorOf(res), null, appointmentInputSchema.parse(req.body))));
   api
     .route('/rendez-vous/:id')
@@ -222,6 +229,7 @@ export function createApp({ db, identity, mailer, cipher, appUrl, superAdminEmai
 
   admin.get('/formulaires', async (_req, res) => void res.json(await templates.list()));
   admin.post('/formulaires', async (req, res) => void res.status(201).json(await templates.create(templateInputSchema.parse(req.body))));
+  admin.get('/formulaires/publies', async (_req, res) => void res.json(await services.availableForms()));
   admin.get('/formulaires/:id', async (req, res) => void res.json(await templates.get(uuidOf(req.params.id))));
   admin.put('/formulaires/:id/brouillon', async (req, res) => {
     await templates.saveDraft(uuidOf(req.params.id), draftSchema.parse(req.body).definition);
@@ -231,6 +239,10 @@ export function createApp({ db, identity, mailer, cipher, appUrl, superAdminEmai
     await templates.publish(uuidOf(req.params.id), publishSchema.parse(req.body).requiresRefill);
     res.sendStatus(204);
   });
+
+  admin.get('/soins', async (_req, res) => void res.json(await treatments.list(true)));
+  admin.post('/soins', async (req, res) => void res.status(201).json(await treatments.save(null, treatmentInputSchema.parse(req.body))));
+  admin.put('/soins/:id', async (req, res) => void res.json(await treatments.save(uuidOf(req.params.id), treatmentInputSchema.parse(req.body))));
 
   api.use((_req, _res, next) => next(new NotFoundError('Adresse inconnue')));
   app.use(errorHandler);

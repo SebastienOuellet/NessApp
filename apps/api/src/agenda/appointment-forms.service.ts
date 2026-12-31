@@ -1,9 +1,10 @@
 import { and, asc, desc, eq, gt, inArray, isNotNull, isNull, lte } from 'drizzle-orm';
 import { appointmentFormReason, FORM_SEND_DAYS, isEarlierVisit, type Localized, type RefillReason } from '@nessapp/domain';
 import type { Db } from '../db/client.ts';
-import { appointments, centers, clients, formRequests, formResponses, formTemplates, formVersions, serviceForms } from '../db/schema.ts';
+import { appointments, centers, clients, formRequests, formResponses, formTemplates, formVersions } from '../db/schema.ts';
 import { issueLink, LINK_DAYS } from '../forms/client-forms.service.ts';
 import { publishedVersions } from '../forms/form-templates.service.ts';
+import { requiredForms } from './treatments.service.ts';
 import { OutboxService } from '../mail/outbox.service.ts';
 import { formRequestsEmail } from '../mail/templates.ts';
 
@@ -22,12 +23,13 @@ export interface DueForm {
 /** Formulaires qui manquent à chaque rendez-vous, par identifiant de rendez-vous. */
 export async function dueForms(db: Db, rows: readonly AppointmentRow[], now: Date): Promise<Map<string, DueForm[]>> {
   const due = new Map<string, DueForm[]>(rows.map((r) => [r.id, []]));
+  const required = requiredForms(db);
   const needs = rows.length
     ? await db
-        .select({ serviceId: serviceForms.serviceId, template: formTemplates })
-        .from(serviceForms)
-        .innerJoin(formTemplates, eq(formTemplates.id, serviceForms.templateId))
-        .where(inArray(serviceForms.serviceId, [...new Set(rows.map((r) => r.serviceId))]))
+        .select({ serviceId: required.serviceId, template: formTemplates })
+        .from(required)
+        .innerJoin(formTemplates, eq(formTemplates.id, required.templateId))
+        .where(inArray(required.serviceId, [...new Set(rows.map((r) => r.serviceId))]))
     : [];
   if (needs.length === 0) return due;
 
@@ -47,10 +49,10 @@ export async function dueForms(db: Db, rows: readonly AppointmentRow[], now: Dat
       .where(and(inArray(formRequests.clientId, clientIds), isNull(formRequests.completedAt), gt(formRequests.expiresAt, now))),
     // Visites qui exigeaient un des mêmes formulaires.
     db
-      .select({ clientId: appointments.clientId, templateId: serviceForms.templateId, startsAt: appointments.startsAt, endsAt: appointments.endsAt })
+      .select({ clientId: appointments.clientId, templateId: required.templateId, startsAt: appointments.startsAt, endsAt: appointments.endsAt })
       .from(appointments)
-      .innerJoin(serviceForms, eq(serviceForms.serviceId, appointments.serviceId))
-      .where(and(inArray(appointments.clientId, clientIds), inArray(serviceForms.templateId, templateIds), eq(appointments.status, 'booked')))
+      .innerJoin(required, eq(required.serviceId, appointments.serviceId))
+      .where(and(inArray(appointments.clientId, clientIds), inArray(required.templateId, templateIds), eq(appointments.status, 'booked')))
       .orderBy(desc(appointments.startsAt)),
   ]);
 

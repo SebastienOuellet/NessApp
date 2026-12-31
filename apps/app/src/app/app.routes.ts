@@ -24,7 +24,7 @@ export const routes: Routes = [
         canMatch: [allowed('agenda:write')],
         loadComponent: () => import('./features/agenda/appointment-form.page').then((m) => m.AppointmentFormPage),
       },
-      { path: 'services', title: 'Soins offerts | Services', canMatch: [allowed('agenda:write')], loadComponent: () => import('./features/agenda/services.page').then((m) => m.ServicesPage) },
+      { path: 'centre/soins', title: 'Soins offerts | Services', canMatch: [allowed('agenda:write')], loadComponent: () => import('./features/center/services.page').then((m) => m.ServicesPage) },
       { path: 'clients', title: 'Clients', canMatch: [allowed('clients:read')], loadComponent: () => import('./features/clients/clients.page').then((m) => m.ClientsPage) },
       {
         path: 'clients/nouveau',
@@ -57,6 +57,7 @@ export const routes: Routes = [
         canMatch: [allowed('centers:manage')],
         loadComponent: () => import('./features/admin/template.page').then((m) => m.TemplatePage),
       },
+      { path: 'admin/soins', title: 'Types de soins', canMatch: [allowed('centers:manage')], loadComponent: () => import('./features/admin/treatments.page').then((m) => m.TreatmentsPage) },
       { path: '**', redirectTo: () => inject(AuthService).home() },
     ],
   },

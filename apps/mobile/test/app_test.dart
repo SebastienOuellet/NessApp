@@ -52,7 +52,16 @@ class FakeApi {
       case ('GET', '/clients/c1/notes'):
         body = notes;
       case ('POST', '/clients/c1/notes'):
-        notes.add({'createdAt': '2027-01-01T02:30:00.000Z', 'author': 'Emma Roy', 'text': (jsonDecode(request.body) as Map)['text'] as String});
+        notes.add({
+          'id': 'n1',
+          'editableUntil': '2027-01-01T03:30:00.000Z',
+          'createdAt': '2027-01-01T02:30:00.000Z',
+          'author': 'Emma Roy',
+          'text': (jsonDecode(request.body) as Map)['text'] as String,
+        });
+        return http.Response('', 204);
+      case ('PUT', '/clients/c1/notes/n1'):
+        notes.single['text'] = (jsonDecode(request.body) as Map)['text'] as String;
         return http.Response('', 204);
       case ('GET', '/clients/c1/photos'):
         body = [
@@ -72,6 +81,7 @@ class FakeApi {
 
   Map<String, Object> _appointment(String client, String employee) => {
     'id': client,
+    'date': '2026-12-30',
     'time': '09:00',
     'endTime': '10:00',
     'status': 'booked',
@@ -138,6 +148,29 @@ void main() {
     // Heure du centre, pas du téléphone : 2 h 30 UTC = 21 h 30 la veille à Québec.
     expect(find.text('2026-12-31 21:30, Emma Roy'), findsOneWidget);
     expect(find.text('Peau réactive.'), findsOneWidget);
+
+    await tester.tap(find.text('Corriger, jusqu’à 22:30'));
+    await tester.pumpAndSettle();
+    await tester.enterText(find.byType(TextField), 'Peau sèche.');
+    await tester.pump();
+    await tester.tap(find.text('Enregistrer'));
+    await tester.pumpAndSettle();
+    expect(find.text('Peau sèche.'), findsOneWidget);
+  });
+
+  testWidgets('agenda de la semaine et du mois', (tester) async {
+    await signIn(tester);
+    await tester.tap(find.text('Semaine'));
+    await tester.pumpAndSettle();
+    expect(api.requests.last.url.queryParameters['days'], '7');
+    expect(find.text('Mercredi 30 décembre 2026'), findsOneWidget);
+    await tester.tap(find.text('Mois'));
+    await tester.pumpAndSettle();
+    expect(int.parse(api.requests.last.url.queryParameters['days']!) % 7, 0);
+    await tester.tap(find.text('15'));
+    await tester.pumpAndSettle();
+    expect(api.requests.last.url.queryParameters['days'], '1');
+    expect(api.requests.last.url.queryParameters['date'], endsWith('-15'));
   });
 
   testWidgets('demande avant d’abandonner une note commencée', (tester) async {
@@ -209,6 +242,17 @@ void main() {
 
   test('dates : changement d’heure et langue', () {
     expect(addDays('2027-03-13', 2), '2027-03-15');
+    expect([calendarDays(CalendarView.week, '2026-12-30').first, calendarDays(CalendarView.week, '2026-12-30').last], ['2026-12-27', '2027-01-02']);
+    final month = calendarDays(CalendarView.month, '2026-12-30');
+    expect([month.length, month.first, month.last], [35, '2026-11-29', '2027-01-02']);
+    expect(
+      [
+        for (final m in ['2026-02-10', '2026-05-10']) calendarDays(CalendarView.month, m).length,
+      ],
+      [28, 42],
+    );
+    expect(moveCalendar(CalendarView.month, '2027-01-31', 1), '2027-02-28');
+    expect(moveCalendar(CalendarView.month, '2027-01-15', -1), '2026-12-15');
     expect(longDate('2027-01-01'), 'Vendredi 1 janvier 2027');
     locale.value = 'en';
     expect(longDate('2027-01-01'), contains('January'));

@@ -1,23 +1,26 @@
 import 'package:material_ui/material_ui.dart';
 
+import '../center_time.dart';
 import '../i18n.dart';
+import '../models.dart';
 import '../session.dart';
 import '../widgets.dart';
 
-/// Nouvelle note de soin. Retourne vrai si elle est enregistrée.
+/// Nouvelle note de soin, ou correction de [note]. Retourne vrai si elle est enregistrée.
 class NotePage extends StatefulWidget {
-  const NotePage({super.key, required this.session, required this.clientId, required this.clientName});
+  const NotePage({super.key, required this.session, required this.clientId, required this.clientName, this.note});
 
   final Session session;
   final String clientId;
   final String clientName;
+  final Note? note;
 
   @override
   State<NotePage> createState() => _NotePageState();
 }
 
 class _NotePageState extends State<NotePage> {
-  final _text = TextEditingController();
+  late final _text = TextEditingController(text: widget.note?.text);
   bool _saving = false;
 
   @override
@@ -29,7 +32,12 @@ class _NotePageState extends State<NotePage> {
   Future<void> _save() async {
     setState(() => _saving = true);
     try {
-      await widget.session.api.addNote(widget.clientId, _text.text.trim());
+      final api = widget.session.api;
+      final text = _text.text.trim();
+      await switch (widget.note) {
+        final note? => api.editNote(widget.clientId, note.id, text),
+        null => api.addNote(widget.clientId, text),
+      };
       if (mounted) Navigator.of(context).pop(true);
     } catch (e) {
       // Le texte reste à l'écran : rien n'est perdu si le réseau coupe.
@@ -43,7 +51,7 @@ class _NotePageState extends State<NotePage> {
     final leave = await showDialog<bool>(
       context: context,
       builder: (context) => AlertDialog(
-        title: Text(t('Abandonner cette note ?', 'Discard this note?')),
+        title: Text(widget.note == null ? t('Abandonner cette note ?', 'Discard this note?') : t('Abandonner vos changements ?', 'Discard your changes?')),
         actions: [
           TextButton(onPressed: () => Navigator.of(context).pop(false), child: Text(t('Continuer à écrire', 'Keep writing'))),
           TextButton(onPressed: () => Navigator.of(context).pop(true), child: Text(t('Abandonner', 'Discard'))),
@@ -58,8 +66,9 @@ class _NotePageState extends State<NotePage> {
     listenable: _text,
     builder: (context, _) {
       final empty = _text.text.trim().isEmpty;
+      final unchanged = _text.text.trim() == (widget.note?.text ?? '');
       return PopScope<bool>(
-        canPop: empty,
+        canPop: unchanged,
         onPopInvokedWithResult: (popped, _) {
           if (!popped && !_saving) _confirmLeave();
         },
@@ -72,12 +81,11 @@ class _NotePageState extends State<NotePage> {
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 spacing: 12,
                 children: [
-                  Text(
-                    t(
-                      'Une note ne se modifie plus après : pour corriger, ajoutez-en une autre.',
-                      'A note cannot be edited later: to correct it, add another one.',
-                    ),
-                  ),
+                  Text(switch (widget.note?.editableUntil) {
+                    final until? =>
+                      '${t('Correction possible jusqu’à', 'You can correct this note until')} ${timeIn(widget.session.profile!.timeZone, until)}.',
+                    null => t('Vous pourrez corriger la note pendant 60 minutes.', 'You can correct the note for 60 minutes.'),
+                  }),
                   Expanded(
                     child: TextField(
                       controller: _text,
@@ -87,10 +95,10 @@ class _NotePageState extends State<NotePage> {
                       maxLength: 10000,
                       textAlignVertical: TextAlignVertical.top,
                       textCapitalization: TextCapitalization.sentences,
-                      decoration: InputDecoration(hintText: t('Nouvelle note', 'New note')),
+                      decoration: InputDecoration(hintText: widget.note == null ? t('Nouvelle note', 'New note') : null),
                     ),
                   ),
-                  FilledButton(onPressed: empty || _saving ? null : _save, child: Text(t('Enregistrer', 'Save'))),
+                  FilledButton(onPressed: empty || unchanged || _saving ? null : _save, child: Text(t('Enregistrer', 'Save'))),
                 ],
               ),
             ),

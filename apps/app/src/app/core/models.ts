@@ -129,15 +129,33 @@ export interface FormName {
   readonly name: Localized;
 }
 
+/** Type de soin du super admin, avec les formulaires qu'il impose. */
+export interface TreatmentType extends FormName {
+  readonly archived: boolean;
+  readonly templateIds: readonly string[];
+}
+
+export interface TreatmentInput {
+  readonly nameFr: string;
+  readonly nameEn: string;
+  readonly templateIds: readonly string[];
+  readonly archived: boolean;
+}
+
 export interface Service {
   readonly id: string;
   readonly name: Localized;
   readonly durationMinutes: number;
   readonly archived: boolean;
+  /** `null` : autre soin, sans formulaire imposé. */
+  readonly treatmentId: string | null;
+  readonly imposedTemplateIds: readonly string[];
+  /** Ajoutés par le centre. */
   readonly templateIds: readonly string[];
 }
 
 export interface ServiceInput {
+  readonly treatmentId: string | null;
   readonly nameFr: string;
   readonly nameEn: string;
   readonly durationMinutes: number;
@@ -182,6 +200,9 @@ export interface Photo {
 export interface Note {
   readonly id: string;
   readonly createdAt: string;
+  readonly editedAt: string | null;
+  /** Pour la personne connectée ; `null` = définitive. */
+  readonly editableUntil: string | null;
   readonly author: string;
   readonly text: string;
 }

@@ -11,7 +11,8 @@ import { needsReminder, notifyClient } from './reminders.service.ts';
 import { durationSchema } from './services.service.ts';
 
 const dateSchema = z.string().regex(/^\d{4}-\d{2}-\d{2}$/);
-export const agendaQuerySchema = z.object({ date: dateSchema });
+/** `days` : 1 pour un jour, 7 pour une semaine, 42 au plus pour un mois affiché en semaines complètes. */
+export const agendaQuerySchema = z.object({ date: dateSchema, days: z.coerce.number().int().min(1).max(42).default(1) });
 /** Date et heure du centre, jamais celles de l'ordinateur. */
 export const appointmentInputSchema = z.object({
   clientId: z.uuid(),
@@ -39,9 +40,9 @@ export class AppointmentsService {
     this.forms = forms;
   }
 
-  async listDay(actor: CenterActor, date: string) {
+  async listDays(actor: CenterActor, { date, days }: z.output<typeof agendaQuerySchema>) {
     const { timeZone } = actor.center;
-    const [from, to] = [toInstant({ date, time: '00:00' }, timeZone), toInstant({ date: addDays(date, 1), time: '00:00' }, timeZone)];
+    const [from, to] = [toInstant({ date, time: '00:00' }, timeZone), toInstant({ date: addDays(date, days), time: '00:00' }, timeZone)];
     if (!from || !to) throw new BusinessRuleError('Cette date ou cette heure n’existe pas');
     return this.present(actor, await this.select(actor, gte(appointments.startsAt, from), lt(appointments.startsAt, to)).orderBy(asc(appointments.startsAt)));
   }

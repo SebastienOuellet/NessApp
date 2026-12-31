@@ -32,6 +32,7 @@ class Profile {
 class Appointment {
   Appointment.fromJson(Json j)
     : id = j['id'] as String,
+      date = j['date'] as String,
       time = j['time'] as String,
       endTime = j['endTime'] as String,
       status = j['status'] as String,
@@ -44,6 +45,7 @@ class Appointment {
       missingForms = (j['missingForms'] as List).length;
 
   final String id;
+  final String date;
   final String time;
   final String endTime;
 
@@ -80,9 +82,20 @@ class ClientFile {
 }
 
 class Note {
-  Note.fromJson(Json j) : createdAt = j['createdAt'] as String, author = j['author'] as String, text = j['text'] as String;
+  Note.fromJson(Json j)
+    : id = j['id'] as String,
+      createdAt = j['createdAt'] as String,
+      editedAt = j['editedAt'] as String?,
+      editableUntil = j['editableUntil'] as String?,
+      author = j['author'] as String,
+      text = j['text'] as String;
 
+  final String id;
   final String createdAt;
+  final String? editedAt;
+
+  /// Pour la personne connectée ; null = la note est définitive.
+  final String? editableUntil;
   final String author;
   final String text;
 }

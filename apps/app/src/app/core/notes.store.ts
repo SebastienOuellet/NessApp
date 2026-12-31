@@ -36,6 +36,11 @@ export const NotesStore = signalStore(
           await api.post(`/clients/${id}/notes`, { text });
           await read(id);
         }),
+      edit: (id: string, noteId: string, text: string) =>
+        run(async () => {
+          await api.put(`/clients/${id}/notes/${noteId}`, { text });
+          await read(id);
+        }),
     };
   }),
 );

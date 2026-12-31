@@ -4,7 +4,7 @@ import type { Actor, CenterActor } from '../auth/actor.ts';
 import type { Db } from '../db/client.ts';
 import { auditLog, clients, users } from '../db/schema.ts';
 
-export type AuditAction = 'book' | 'reschedule' | 'cancel-appointment' | 'no-show' | 'restore-appointment' | 'add-note' | 'add-photo' | 'read-photo' | 'delete-photo' | 'read' | 'create' | 'update' | 'archive' | 'restore' | 'send-form' | 'read-form' | 'impersonate' | 'impersonate-end';
+export type AuditAction = 'book' | 'reschedule' | 'cancel-appointment' | 'no-show' | 'restore-appointment' | 'add-note' | 'edit-note' | 'add-photo' | 'read-photo' | 'delete-photo' | 'read' | 'create' | 'update' | 'archive' | 'restore' | 'send-form' | 'read-form' | 'impersonate' | 'impersonate-end';
 export type AuditEntity = 'client' | 'user' | 'center';
 
 const LIMIT = 200;

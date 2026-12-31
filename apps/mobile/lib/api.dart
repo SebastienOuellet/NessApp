@@ -29,7 +29,7 @@ class Api {
   /// Comptes fictifs ; vide quand l'API n'est pas en développement.
   Future<List<Json>> devAccounts() async => (await _json('GET', '/dev/comptes') as List).cast<Json>();
 
-  Future<List<Appointment>> day(String date) => _list('/rendez-vous?date=$date', Appointment.fromJson);
+  Future<List<Appointment>> days(String first, int count) => _list('/rendez-vous?date=$first&days=$count', Appointment.fromJson);
 
   Future<List<ClientSummary>> searchClients(String q) async {
     final page = await _json('GET', '/clients?${Uri(queryParameters: {'q': q}).query}') as Json;
@@ -39,6 +39,7 @@ class Api {
   Future<ClientFile> client(String id) async => ClientFile.fromJson(await _json('GET', '/clients/$id') as Json);
   Future<List<Note>> notes(String clientId) => _list('/clients/$clientId/notes', Note.fromJson);
   Future<void> addNote(String clientId, String text) => _send('POST', '/clients/$clientId/notes', body: {'text': text});
+  Future<void> editNote(String clientId, String id, String text) => _send('PUT', '/clients/$clientId/notes/$id', body: {'text': text});
   Future<List<FormStatus>> forms(String clientId) => _list('/clients/$clientId/formulaires', FormStatus.fromJson);
   Future<List<Photo>> photos(String clientId) => _list('/clients/$clientId/photos', Photo.fromJson);
   Future<void> addPhoto(String clientId, Uint8List image) => _send('POST', '/clients/$clientId/photos', file: image);

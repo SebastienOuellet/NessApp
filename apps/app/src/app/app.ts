@@ -10,12 +10,12 @@ import { locale, t } from './core/i18n';
 const NAV: readonly { readonly path: string; readonly fr: string; readonly en: string; readonly permission: Permission }[] = [
   { path: '/agenda', fr: 'Agenda', en: 'Schedule', permission: 'agenda:read' },
   { path: '/clients', fr: 'Clients', en: 'Clients', permission: 'clients:read' },
-  { path: '/services', fr: 'Soins', en: 'Services', permission: 'agenda:write' },
   { path: '/equipe', fr: 'Équipe', en: 'Team', permission: 'team:manage' },
   { path: '/centre', fr: 'Centre', en: 'Centre', permission: 'center:manage' },
   { path: '/journal', fr: 'Journal', en: 'Access log', permission: 'journal:read' },
   { path: '/admin/centres', fr: 'Centres', en: 'Centres', permission: 'centers:manage' },
   { path: '/admin/formulaires', fr: 'Formulaires', en: 'Forms', permission: 'centers:manage' },
+  { path: '/admin/soins', fr: 'Soins', en: 'Services', permission: 'centers:manage' },
 ];
 
 @Component({

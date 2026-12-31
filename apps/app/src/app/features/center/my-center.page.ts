@@ -4,14 +4,15 @@ import { locale, pick, t } from '../../core/i18n';
 import type { MyCenter } from '../../core/models';
 import { MyCenterStore } from '../../core/my-center.store';
 import { formValues } from '../../shared/form-values';
+import { CenterTabs } from './center-tabs';
 import { CenterTime } from '../../shared/center-time';
 
 @Component({
   selector: 'ness-my-center-page',
-  imports: [CenterTime],
+  imports: [CenterTabs, CenterTime],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
-    <h1 class="mb-5">{{ t('Mon centre', 'My centre') }}</h1>
+    <ness-center-tabs />
     @if (store.error(); as error) {
       <p class="alert mb-4" role="alert">{{ error }}</p>
     }

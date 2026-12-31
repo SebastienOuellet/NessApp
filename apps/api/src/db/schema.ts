@@ -172,6 +172,29 @@ export const formResponses = pgTable(
   ],
 );
 
+/** Type de soin, commun à tous les centres : c'est lui qui impose les formulaires. */
+export const treatments = pgTable('treatments', {
+  id: id(),
+  nameFr: text('name_fr').notNull(),
+  nameEn: text('name_en').notNull(),
+  archivedAt: at('archived_at'),
+  createdAt: createdAt(),
+});
+
+/** Formulaires imposés par le super admin à un type de soin. */
+export const treatmentForms = pgTable(
+  'treatment_forms',
+  {
+    treatmentId: uuid('treatment_id')
+      .notNull()
+      .references(() => treatments.id),
+    templateId: uuid('template_id')
+      .notNull()
+      .references(() => formTemplates.id),
+  },
+  (t) => [primaryKey({ columns: [t.treatmentId, t.templateId] })],
+);
+
 /** Soin offert par un centre. */
 export const services = pgTable(
   'services',
@@ -180,6 +203,8 @@ export const services = pgTable(
     centerId: uuid('center_id')
       .notNull()
       .references(() => centers.id),
+    /** `null` : soin hors de la liste, sans formulaire imposé. */
+    treatmentId: uuid('treatment_id').references(() => treatments.id),
     nameFr: text('name_fr').notNull(),
     nameEn: text('name_en').notNull(),
     durationMinutes: smallint('duration_minutes').notNull(),
@@ -189,7 +214,7 @@ export const services = pgTable(
   (t) => [index('services_center_idx').on(t.centerId), unique('services_id_center_uq').on(t.id, t.centerId)],
 );
 
-/** Formulaires de santé exigés avant un soin. */
+/** Formulaires qu'un centre ajoute lui-même à un de ses soins, en plus de ceux du type. */
 export const serviceForms = pgTable(
   'service_forms',
   {
@@ -240,6 +265,7 @@ export const treatmentNotes = pgTable(
     authorId: uuid('author_id').notNull(),
     contentEncrypted: text('content_encrypted').notNull(),
     createdAt: createdAt(),
+    editedAt: at('edited_at'),
   },
   (t) => [
     foreignKey({ columns: [t.clientId, t.centerId], foreignColumns: [clients.id, clients.centerId] }),

@@ -57,12 +57,12 @@ import { formValues } from '../../shared/form-values';
           <select class="field" name="employeeId" required>
             <option value="">{{ t('Choisir', 'Choose') }}</option>
             @for (p of store.practitioners(); track p.id) {
-              <option [value]="p.id" [selected]="p.id === current()?.employee?.id">{{ p.firstName }} {{ p.lastName }}</option>
+              <option [value]="p.id" [selected]="p.id === (current()?.employee?.id ?? employee())">{{ p.firstName }} {{ p.lastName }}</option>
             }
           </select>
         </label>
         <label><span class="label">Date</span><input class="field" name="date" type="date" required [value]="current()?.date ?? date() ?? auth.today()" /></label>
-        <label><span class="label">{{ t('Heure', 'Time') }}</span><input class="field" name="time" type="time" required [value]="current()?.time ?? ''" /></label>
+        <label><span class="label">{{ t('Heure', 'Time') }}</span><input class="field" name="time" type="time" required [value]="current()?.time ?? time() ?? ''" /></label>
         <label>
           <span class="label">{{ t('Durée (minutes)', 'Length (minutes)') }}</span>
           <input class="field" name="duration" type="number" required min="5" max="720" step="5" [value]="duration()" />
@@ -85,6 +85,9 @@ export class AppointmentFormPage {
   /** `?date=` et `?client=` */
   readonly date = input<string>();
   readonly client = input<string>();
+  /** `?time=` et `?employee=` : la case choisie dans le calendrier. */
+  readonly time = input<string>();
+  readonly employee = input<string>();
   protected readonly auth = inject(AuthService);
   protected readonly store = inject(AgendaStore);
   protected readonly clients = inject(ClientsStore);

@@ -8,7 +8,7 @@ import '../theme.dart';
 import '../widgets.dart';
 import 'client_page.dart';
 
-/// Rendez-vous d'un jour ; les siens d'abord, ou ceux de toute l'équipe.
+/// Rendez-vous d'un jour, d'une semaine ou d'un mois ; les siens d'abord, ou ceux de toute l'équipe.
 class AgendaPage extends StatefulWidget {
   const AgendaPage({super.key, required this.session});
 
@@ -22,6 +22,7 @@ class _AgendaPageState extends State<AgendaPage> {
   late final Profile _me = widget.session.profile!;
   late String _today = todayIn(_me.timeZone);
   late String _day = _today;
+  var _view = CalendarView.day;
   late bool _everyone = _me.role == 'owner';
   late Future<List<Appointment>> _appointments = _load();
   late final AppLifecycleListener _lifecycle;
@@ -38,10 +39,14 @@ class _AgendaPageState extends State<AgendaPage> {
     super.dispose();
   }
 
-  Future<List<Appointment>> _load() => widget.session.api.day(_day);
+  Future<List<Appointment>> _load() {
+    final days = calendarDays(_view, _day);
+    return widget.session.api.days(days.first, days.length);
+  }
 
-  void _open(String day) => setState(() {
+  void _open(String day, [CalendarView? view]) => setState(() {
     _day = day;
+    _view = view ?? _view;
     _appointments = _load();
   });
 
@@ -62,13 +67,24 @@ class _AgendaPageState extends State<AgendaPage> {
     children: [
       Row(
         children: [
-          IconButton(onPressed: () => _open(addDays(_day, -1)), icon: const Icon(Icons.chevron_left), tooltip: t('Jour précédent', 'Previous day')),
+          IconButton(onPressed: () => _open(moveCalendar(_view, _day, -1)), icon: const Icon(Icons.chevron_left), tooltip: t('Précédent', 'Previous')),
           Expanded(
-            child: Text(longDate(_day), textAlign: TextAlign.center, style: Theme.of(context).textTheme.titleMedium),
+            child: Text(_title(), textAlign: TextAlign.center, style: Theme.of(context).textTheme.titleMedium),
           ),
-          IconButton(onPressed: () => _open(addDays(_day, 1)), icon: const Icon(Icons.chevron_right), tooltip: t('Jour suivant', 'Next day')),
+          IconButton(onPressed: () => _open(moveCalendar(_view, _day, 1)), icon: const Icon(Icons.chevron_right), tooltip: t('Suivant', 'Next')),
         ],
       ),
+      SegmentedButton<CalendarView>(
+        segments: [
+          ButtonSegment(value: CalendarView.day, label: Text(t('Jour', 'Day'))),
+          ButtonSegment(value: CalendarView.week, label: Text(t('Semaine', 'Week'))),
+          ButtonSegment(value: CalendarView.month, label: Text(t('Mois', 'Month'))),
+        ],
+        selected: {_view},
+        showSelectedIcon: false,
+        onSelectionChanged: (view) => _open(_day, view.first),
+      ),
+      const SizedBox(height: 8),
       Wrap(
         spacing: 8,
         children: [
@@ -84,7 +100,8 @@ class _AgendaPageState extends State<AgendaPage> {
           builder: (all) {
             final shown = [
               for (final a in all)
-                if (_everyone || a.employeeId == _me.id) a,
+                // Les annulés seulement dans la vue jour, comme dans l'app web.
+                if ((_everyone || a.employeeId == _me.id) && (_view == CalendarView.day || a.status != 'cancelled')) a,
             ];
             return RefreshIndicator(
               onRefresh: _refresh,
@@ -92,12 +109,21 @@ class _AgendaPageState extends State<AgendaPage> {
                 physics: const AlwaysScrollableScrollPhysics(),
                 padding: const EdgeInsets.all(12),
                 children: [
-                  if (shown.isEmpty)
+                  if (_view == CalendarView.month) _month(shown),
+                  if (shown.isEmpty && _view != CalendarView.month)
                     Padding(
                       padding: const EdgeInsets.all(32),
-                      child: Text(t('Aucun rendez-vous ce jour-là.', 'No appointments that day.'), textAlign: TextAlign.center),
+                      child: Text(t('Aucun rendez-vous.', 'No appointments.'), textAlign: TextAlign.center),
                     ),
-                  for (final a in shown) Padding(padding: const EdgeInsets.only(bottom: 8), child: _tile(context, a)),
+                  if (_view != CalendarView.month)
+                    for (final (i, a) in shown.indexed) ...[
+                      if (_view == CalendarView.week && (i == 0 || shown[i - 1].date != a.date))
+                        Padding(
+                          padding: const EdgeInsets.only(top: 8, bottom: 8),
+                          child: Text(longDate(a.date), style: Theme.of(context).textTheme.titleSmall),
+                        ),
+                      Padding(padding: const EdgeInsets.only(bottom: 8), child: _tile(context, a)),
+                    ],
                 ],
               ),
             );
@@ -105,6 +131,56 @@ class _AgendaPageState extends State<AgendaPage> {
         ),
       ),
     ],
+  );
+
+  String _title() => switch (_view) {
+    CalendarView.day => longDate(_day),
+    CalendarView.week => '${shortDate(calendarDays(_view, _day).first)} – ${shortDate(calendarDays(_view, _day).last)}',
+    CalendarView.month => monthName(_day),
+  };
+
+  /// Un mois : le nombre de rendez-vous par jour ; toucher un jour l'ouvre.
+  Widget _month(List<Appointment> shown) {
+    final days = calendarDays(CalendarView.month, _day);
+    return GridView(
+      gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(crossAxisCount: 7, mainAxisExtent: 64),
+      shrinkWrap: true,
+      physics: const NeverScrollableScrollPhysics(),
+      children: [
+        for (final day in days.take(7))
+          Center(
+            child: Text(weekday(day), style: const TextStyle(fontSize: 12, color: NessColors.muted)),
+          ),
+        for (final day in days) _monthDay(day, shown.where((a) => a.date == day).length),
+      ],
+    );
+  }
+
+  Widget _monthDay(String day, int count) => Semantics(
+    button: true,
+    label: '${longDate(day)}, $count ${t('rendez-vous', count == 1 ? 'appointment' : 'appointments')}',
+    excludeSemantics: true,
+    child: InkWell(
+      onTap: () => _open(day, CalendarView.day),
+      borderRadius: BorderRadius.circular(12),
+      child: Container(
+        margin: const EdgeInsets.all(2),
+        decoration: day == _today
+            ? BoxDecoration(
+                border: Border.all(color: NessColors.accent, width: 2),
+                borderRadius: BorderRadius.circular(12),
+              )
+            : null,
+        child: Column(
+          mainAxisAlignment: MainAxisAlignment.center,
+          spacing: 4,
+          children: [
+            Text('${int.parse(day.substring(8))}', style: TextStyle(color: day.substring(0, 7) == _day.substring(0, 7) ? null : NessColors.muted)),
+            count == 0 ? const SizedBox(height: 22) : Tag('$count'),
+          ],
+        ),
+      ),
+    ),
   );
 
   Widget _tile(BuildContext context, Appointment a) {

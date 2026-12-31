@@ -1,4 +1,4 @@
-import { ChangeDetectionStrategy, Component, effect, inject, input } from '@angular/core';
+import { ChangeDetectionStrategy, Component, effect, inject, input, signal } from '@angular/core';
 import { AuthService } from '../../core/auth.service';
 import { t } from '../../core/i18n';
 import { NotesStore } from '../../core/notes.store';
@@ -19,7 +19,7 @@ import { CenterTime } from '../../shared/center-time';
     @if (auth.can('notes:write')) {
       <form class="panel mb-3 space-y-3" (submit)="add($event)">
         <label class="block">
-          <span class="label">{{ t('Nouvelle note. Elle ne pourra plus être modifiée : pour corriger, ajoutez-en une autre.', 'New note. It cannot be edited later: to correct it, add another one.') }}</span>
+          <span class="label">{{ t('Nouvelle note. Vous pourrez la corriger pendant 60 minutes.', 'New note. You can correct it for 60 minutes.') }}</span>
           <textarea class="field" name="text" rows="3" required maxlength="10000"></textarea>
         </label>
         <button type="submit" class="btn-primary" [disabled]="store.busy()">{{ t('Ajouter la note', 'Add note') }}</button>
@@ -28,8 +28,26 @@ import { CenterTime } from '../../shared/center-time';
     <ul class="divide-y divide-line rounded-xl border border-line bg-surface">
       @for (note of store.notes(); track note.id) {
         <li class="px-4 py-3">
-          <p class="text-sm text-muted">{{ note.createdAt | centerTime }}, {{ note.author }}</p>
-          <p class="mt-1 break-words whitespace-pre-line">{{ note.text }}</p>
+          <p class="text-sm text-muted">
+            {{ note.createdAt | centerTime }}, {{ note.author }}
+            @if (note.editedAt) {
+              ({{ t('corrigée le', 'corrected') }} {{ note.editedAt | centerTime }})
+            }
+          </p>
+          @if (editing() === note.id) {
+            <form class="mt-2 space-y-3" (submit)="save($event, note.id)">
+              <textarea class="field" name="text" rows="4" required maxlength="10000" [attr.aria-label]="t('Corriger la note', 'Correct the note')" [value]="note.text"></textarea>
+              <div class="flex gap-3">
+                <button type="submit" class="btn-primary" [disabled]="store.busy()">{{ t('Enregistrer', 'Save') }}</button>
+                <button type="button" class="btn" (click)="editing.set(null)">{{ t('Annuler', 'Cancel') }}</button>
+              </div>
+            </form>
+          } @else {
+            <p class="mt-1 break-words whitespace-pre-line">{{ note.text }}</p>
+            @if (note.editableUntil && auth.can('notes:write')) {
+              <button type="button" class="link mt-1 min-h-11 text-sm" (click)="editing.set(note.id)">{{ t('Corriger, jusqu’à', 'Correct, until') }} {{ note.editableUntil | centerTime: 'time' }}</button>
+            }
+          }
         </li>
       } @empty {
         <li class="px-4 py-6 text-center text-muted">{{ store.busy() ? t('Chargement…', 'Loading…') : t('Aucune note pour l’instant.', 'No notes yet.') }}</li>
@@ -42,9 +60,14 @@ export class ClientNotes {
   protected readonly auth = inject(AuthService);
   protected readonly store = inject(NotesStore);
   protected readonly t = t;
+  protected readonly editing = signal<string | null>(null);
 
   constructor() {
     effect(() => void this.store.open(this.clientId()));
+  }
+
+  protected async save(event: Event, id: string): Promise<void> {
+    if (await this.store.edit(this.clientId(), id, formValues(event)('text'))) this.editing.set(null);
   }
 
   protected async add(event: Event): Promise<void> {

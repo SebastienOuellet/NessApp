@@ -2,7 +2,7 @@ import { addDays, searchKey, toInstant, toLocalTime, type Role } from '@nessapp/
 import { cipherContext } from '../clients/clients.service.ts';
 import type { FieldCipher } from '../crypto/field-cipher.ts';
 import type { Db } from './client.ts';
-import { appointments, centers, clients, formTemplates, formVersions, serviceForms, services, users } from './schema.ts';
+import { appointments, centers, clients, formTemplates, formVersions, services, treatmentForms, treatments, users } from './schema.ts';
 import { PEELING, WAXING } from './seed-forms.ts';
 
 /** Données FICTIVES : deux centres, pour voir tout de suite qu'aucun ne voit l'autre. Ne fait rien si la base n'est pas vide. */
@@ -54,20 +54,23 @@ export async function seedDev(db: Db, cipher: FieldCipher): Promise<void> {
       { templateId: waxing!.id, number: 1, definition: WAXING, publishedAt },
     ]);
 
-    const service = (centerId: string, nameFr: string, nameEn: string, durationMinutes: number) => ({ centerId, nameFr, nameEn, durationMinutes });
+    // Les types de soins viennent des migrations.
+    const types = new Map((await tx.select().from(treatments)).map((row) => [row.nameFr, row.id]));
+    await tx.insert(treatmentForms).values([
+      { treatmentId: types.get('Peeling')!, templateId: peeling!.id },
+      { treatmentId: types.get('Épilation à la cire')!, templateId: waxing!.id },
+      { treatmentId: types.get('Épilation au sucre')!, templateId: waxing!.id },
+    ]);
+    const service = (centerId: string, type: string, nameFr: string, nameEn: string, durationMinutes: number) => ({ centerId, treatmentId: types.get(type)!, nameFr, nameEn, durationMinutes });
     const [peel, legs, facial] = await tx
       .insert(services)
       .values([
-        service(lilas!.id, 'Peeling chimique', 'Chemical peel', 60),
-        service(lilas!.id, 'Épilation des jambes', 'Leg waxing', 45),
-        service(lilas!.id, 'Soin du visage', 'Facial', 75),
-        service(erable!.id, 'Massage suédois', 'Swedish massage', 60),
+        service(lilas!.id, 'Peeling', 'Peeling chimique', 'Chemical peel', 60),
+        service(lilas!.id, 'Épilation à la cire', 'Épilation des jambes', 'Leg waxing', 45),
+        service(lilas!.id, 'Soin du visage', 'Soin du visage', 'Facial', 75),
+        service(erable!.id, 'Massage', 'Massage suédois', 'Swedish massage', 60),
       ])
       .returning();
-    await tx.insert(serviceForms).values([
-      { serviceId: peel!.id, templateId: peeling!.id },
-      { serviceId: legs!.id, templateId: waxing!.id },
-    ]);
     const today = toLocalTime(new Date(), lilas!.timeZone).date;
     const appointment = (client: number, serviceRow: typeof peel, employee: number, days: number, time: string) => {
       const startsAt = toInstant({ date: addDays(today, days), time }, lilas!.timeZone)!;

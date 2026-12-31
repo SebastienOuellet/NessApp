@@ -57,13 +57,13 @@ class _ClientPageState extends State<ClientPage> {
     _file = _load();
   });
 
-  Future<void> _addNote() async {
-    final added = await Navigator.of(context).push(
+  Future<void> _writeNote([Note? note]) async {
+    final saved = await Navigator.of(context).push(
       MaterialPageRoute<bool>(
-        builder: (_) => NotePage(session: widget.session, clientId: widget.id, clientName: widget.name),
+        builder: (_) => NotePage(session: widget.session, clientId: widget.id, clientName: widget.name, note: note),
       ),
     );
-    if (added == true && mounted) _reload();
+    if (saved == true && mounted) _reload();
   }
 
   Future<void> _addPhotos(ImageSource source) async {
@@ -131,7 +131,7 @@ class _ClientPageState extends State<ClientPage> {
                 ),
               ),
             _heading(t('Notes de soin', 'Treatment notes')),
-            if (_me.writable) OutlinedButton.icon(onPressed: _addNote, icon: const Icon(Icons.edit_note), label: Text(t('Ajouter une note', 'Add a note'))),
+            if (_me.writable) OutlinedButton.icon(onPressed: _writeNote, icon: const Icon(Icons.edit_note), label: Text(t('Ajouter une note', 'Add a note'))),
             if (notes.isEmpty) Padding(padding: const EdgeInsets.only(top: 8), child: Text(t('Aucune note pour l’instant.', 'No notes yet.'))),
             for (final note in notes)
               Padding(
@@ -143,8 +143,20 @@ class _ClientPageState extends State<ClientPage> {
                       crossAxisAlignment: CrossAxisAlignment.start,
                       spacing: 4,
                       children: [
-                        Text('${instantIn(_me.timeZone, note.createdAt)}, ${note.author}', style: const TextStyle(fontSize: 13, color: NessColors.muted)),
+                        Text(
+                          [
+                            '${instantIn(_me.timeZone, note.createdAt)}, ${note.author}',
+                            if (note.editedAt case final at?) '(${t('corrigée le', 'corrected')} ${instantIn(_me.timeZone, at)})',
+                          ].join(' '),
+                          style: const TextStyle(fontSize: 13, color: NessColors.muted),
+                        ),
                         Text(note.text),
+                        if (note.editableUntil case final until? when _me.writable)
+                          TextButton.icon(
+                            onPressed: () => _writeNote(note),
+                            icon: const Icon(Icons.edit_outlined, size: 18),
+                            label: Text('${t('Corriger, jusqu’à', 'Correct, until')} ${timeIn(_me.timeZone, until)}'),
+                          ),
                       ],
                     ),
                   ),
