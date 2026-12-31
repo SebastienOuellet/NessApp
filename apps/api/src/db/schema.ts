@@ -318,10 +318,8 @@ export const auditLog = pgTable(
     at: at('at').notNull().defaultNow(),
     /** Centre touché ; `null` = action de plateforme. */
     centerId: uuid('center_id').references(() => centers.id),
-    /** Utilisateur au nom de qui l'action est faite. */
-    actorId: uuid('actor_id')
-      .notNull()
-      .references(() => users.id),
+    /** Utilisateur au nom de qui l'action est faite ; `null` = le client lui-même, par son lien. */
+    actorId: uuid('actor_id').references(() => users.id),
     /** Super admin derrière l'action, si elle vient d'une session « en tant que ». */
     impersonatorId: uuid('impersonator_id').references(() => users.id),
     action: text('action').notNull(),

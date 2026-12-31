@@ -105,6 +105,12 @@ describe('lien du client', () => {
     const results = await Promise.all([1, 2].map(() => submit(token, versionId, { retinol: true })));
     expect(results.map((r) => r.status).sort()).toEqual([204, 422]);
     expect((await waxing()).responses).toHaveLength(before + 1);
+    // Au journal du centre, une fois par envoi réussi, sans utilisateur : c'est le client qui l'a rempli.
+    const filled = async (email: string) => (await t.call('get', '/journal', email)).body.filter((e: { action: string }) => e.action === 'fill-form');
+    const entries = await filled(JULIE);
+    expect(entries).toHaveLength((await t.db.select().from(formResponses)).length);
+    expect(entries[0]).toMatchObject({ actor: null, label: 'Mélanie Gagnon', support: false });
+    expect(await filled(MARC)).toEqual([]);
     expect((await open(token)).body.code).toBe('form-completed');
   });
 

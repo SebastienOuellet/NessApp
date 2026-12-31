@@ -71,7 +71,8 @@ export interface JournalEntry {
   readonly entity: string;
   readonly entityId: string;
   readonly label: string | null;
-  readonly actor: string;
+  /** `null` : le client nommé dans `label`. */
+  readonly actor: string | null;
   readonly support: boolean;
 }
 

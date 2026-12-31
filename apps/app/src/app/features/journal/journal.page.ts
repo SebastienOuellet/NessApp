@@ -37,6 +37,7 @@ const SENTENCES: Record<string, Localized> = {
 };
 
 export function sentenceOf({ action, entity, label }: JournalEntry): string {
+  if (action === 'fill-form') return t('a rempli un formulaire de santé', 'completed a health form');
   const sentence = SENTENCES[action];
   const [verb, object] = [VERBS[action], OBJECTS[entity]];
   return [...(sentence ? [pick(sentence)] : [verb ? pick(verb) : action, object ? pick(object) : entity]), label ?? ''].filter(Boolean).join(' ');
@@ -52,7 +53,7 @@ export function sentenceOf({ action, entity, label }: JournalEntry): string {
       @if (dossier(); as id) {
         {{ t('Un seul dossier.', 'One file only.') }} <a [routerLink]="['/clients', id]" class="link">{{ t('Retour au dossier', 'Back to file') }}</a>
       } @else {
-        {{ t('Qui a consulté ou modifié quoi : les 200 dernières actions.', 'Who viewed or changed what: the last 200 actions.') }}
+        {{ t('Qui a consulté, modifié ou rempli quoi : les 200 dernières actions.', 'Who viewed, changed or completed what: the last 200 actions.') }}
       }
     </p>
     @if (store.error(); as error) {
@@ -62,7 +63,7 @@ export function sentenceOf({ action, entity, label }: JournalEntry): string {
         @for (entry of store.entries(); track entry.id) {
           <li class="flex flex-wrap items-baseline gap-x-4 gap-y-1 px-4 py-3">
             <time class="w-36 text-sm text-muted tabular-nums" [attr.datetime]="entry.at">{{ entry.at | centerTime }}</time>
-            <span class="flex-1"><span class="font-medium">{{ entry.actor }}</span> {{ sentence(entry) }}</span>
+            <span class="flex-1"><span class="font-medium">{{ entry.actor ?? entry.label ?? t('Client', 'Client') }}</span> {{ sentence(entry) }}</span>
             @if (entry.support) {
               <span class="tag bg-rose-light! text-rose-dark!">{{ t('Soutien NessApp', 'NessApp support') }}</span>
             }

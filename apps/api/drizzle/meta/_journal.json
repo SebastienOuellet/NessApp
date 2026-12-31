@@ -43,6 +43,13 @@
       "when": 1798678807234,
       "tag": "0005_types_de_soins",
       "breakpoints": true
+    },
+    {
+      "idx": 6,
+      "version": "7",
+      "when": 1798679565383,
+      "tag": "0006_journal_formulaires_remplis",
+      "breakpoints": true
     }
   ]
 }

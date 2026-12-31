@@ -8,7 +8,8 @@
   soins, clients, équipe, journal. Super admin : centres, formulaires et types de soins.
 - « En tant que » : le super admin ouvre une session de 60 minutes, avec une raison, sans mot de passe. Chaque action est
   marquée « Soutien NessApp » dans le journal du centre.
-- Le journal est écrit dans la même transaction que l'action, avec des identifiants seulement.
+- Le journal est écrit dans la même transaction que l'action, avec des identifiants seulement. Un formulaire rempli par
+  le client y figure aussi (`actor_id` nul).
 
 ## Formulaires de santé
 

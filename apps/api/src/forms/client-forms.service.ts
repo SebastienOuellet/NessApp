@@ -189,6 +189,7 @@ export class ClientFormsService {
         locale,
         contentEncrypted: this.cipher.encrypt(JSON.stringify(content), cipherContext(id)),
       });
+      await AuditService.recordFilledForm(tx, request);
     });
   }
 
